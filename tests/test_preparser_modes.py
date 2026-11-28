@@ -63,9 +63,9 @@ _NAMESPACE: SessionNamespace = {
 }
 
 
-def _execute(source: str, **preparse_kwargs: bool) -> SessionNamespace:
+def _execute(python: str) -> SessionNamespace:
     namespace = dict(_NAMESPACE)
-    exec(preparse(source, **preparse_kwargs), namespace)
+    exec(python, namespace)
     return namespace
 
 
@@ -80,25 +80,27 @@ def test_do_time_executes_statement_and_reports_timings() -> None:
 
 
 def test_do_time_without_time_keyword_is_plain_execution() -> None:
-    namespace = _execute("r = 2 + 3", do_time=True)
+    namespace = _execute(preparse("r = 2 + 3", do_time=True))
 
     assert namespace["r"] == 5 and namespace["r"].parent() == ZZ
 
 
 def test_numeric_literals_disabled_yields_python_ints_but_keeps_caret() -> None:
-    namespace = _execute("r = 2^3 + 1", numeric_literals=False)
+    python = preparse("r = 2^3 + 1", numeric_literals=False)
+    assert ast.dump(ast.parse(python)) == ast.dump(ast.parse("r = 2**3 + 1"))
+    namespace = _execute(python)
 
-    assert namespace["r"] == 9 and type(namespace["r"]) is int
+    assert namespace["r"] == 9
 
 
 def test_ignore_prompts_strips_sage_prompt() -> None:
-    namespace = _execute("sage: r = 2 + 2", ignore_prompts=True)
+    namespace = _execute(preparse("sage: r = 2 + 2", ignore_prompts=True))
 
     assert namespace["r"] == 4 and namespace["r"].parent() == ZZ
 
 
 def test_ignore_prompts_strips_doctest_prompt() -> None:
-    namespace = _execute(">>> r = 3 + 2", ignore_prompts=True)
+    namespace = _execute(preparse(">>> r = 3 + 2", ignore_prompts=True))
 
     assert namespace["r"] == 5
 
@@ -120,8 +122,8 @@ def test_empty_and_comment_only_cells_pass_through() -> None:
 
 
 def test_sequential_cells_are_independent() -> None:
-    first = _execute("s = 'first'; r = 2^2")
-    second = _execute("t = 'second'; r = 3^2")
+    first = _execute(preparse("s = 'first'; r = 2^2"))
+    second = _execute(preparse("t = 'second'; r = 3^2"))
 
     assert first["r"] == 4 and first["s"] == "first"
     assert second["r"] == 9 and second["t"] == "second"
