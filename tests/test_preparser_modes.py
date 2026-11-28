@@ -24,7 +24,7 @@ import inspect
 import io
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -396,21 +396,22 @@ def test_installed_preparser_uses_the_real_sage_calling_convention() -> None:
 
 
 @pytest.fixture
-def restore_product_level() -> Iterator[None]:
+def restore_product_level() -> Iterator[Callable[..., int | None]]:
     from sage.repl import preparse as installed
 
     previous = installed.implicit_multiplication()
-    yield
+    yield installed.implicit_multiplication
     installed.implicit_multiplication(previous)
 
 
-@pytest.mark.usefixtures("restore_product_level")
 @pytest.mark.parametrize(
     "level, source",
     [(1, "2x"), (1, "2.5x"), (2, "(x+1)y"), (3, "x y"), (5, "(x+1)y"), (10, "f(a)(b)")],
 )
-def test_native_implicit_multiplication_levels(level: int, source: str) -> None:
-    from sage.repl.preparse import implicit_mul, implicit_multiplication
+def test_native_implicit_multiplication_levels(restore_product_level: Callable[..., int | None], level: int, source: str) -> None:
+    from sage.repl.preparse import implicit_mul
+
+    implicit_multiplication = restore_product_level
 
     assert builtins.__dict__["implicit_multiplication"] is implicit_multiplication
     implicit_multiplication(level)
@@ -420,9 +421,8 @@ def test_native_implicit_multiplication_levels(level: int, source: str) -> None:
     assert ast.dump(ast.parse(actual)) == ast.dump(ast.parse(expected))
 
 
-@pytest.mark.usefixtures("restore_product_level")
-def test_owned_product_modes_and_native_setting_share_session_state() -> None:
-    from sage.repl.preparse import implicit_multiplication
+def test_owned_product_modes_and_native_setting_share_session_state(restore_product_level: Callable[..., int | None]) -> None:
+    implicit_multiplication = restore_product_level
 
     implicit_multiplication(False)
     assert implicit_multiplication() == 0
