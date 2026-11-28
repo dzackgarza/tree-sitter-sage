@@ -255,9 +255,7 @@ def test_a_built_module_needs_no_compiler(tree: Path, tmp_path: Path) -> None:
     generated = (tmp_path / "clean" / "mypkg" / "algorithms.py").read_text()
     body = generated.split("\n", 1)[1]
     compiler_mentions = [line for line in body.splitlines() if "sageparse" in line]
-    assert all(
-        line.startswith("__sageparse_runtime_names__ =") for line in compiler_mentions
-    ), "a built module must not depend on the compiler that made it"
+    assert all(line.startswith("__sageparse_runtime_names__ =") for line in compiler_mentions), "a built module must not depend on the compiler that made it"
     assert "sage.all" not in body, "a library module gets the names it emits, not the interactive layer"
 
 
@@ -290,16 +288,15 @@ def core_defaults() -> Iterator[Callable[[str], str]]:
     against the core settings, not against whatever the session picked
     up.
     """
-    from sageparse.preparser import implicit_multiplication, preparse_file
+    from sageparse.preparser import implicit_multiplication, preparse_file, set_products
 
-    previous = implicit_multiplication(False)
+    previous = implicit_multiplication()
+    set_products("explicit")
     yield preparse_file
     implicit_multiplication(previous)
 
 
-def test_the_notation_demo_runs_and_computes(
-    core_defaults: Callable[[str], str], capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_the_notation_demo_runs_and_computes(core_defaults: Callable[[str], str], capsys: pytest.CaptureFixture[str]) -> None:
     r"""`demo/notation.sage` is executable Sage, not a syntax display.
 
     QC preparses it and byte-compiles the result, which proves the

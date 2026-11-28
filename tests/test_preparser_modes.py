@@ -18,10 +18,13 @@ lowered load directives.
 """
 
 import ast
+import builtins
 import contextlib
+import inspect
 import io
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +45,7 @@ from sage.all import (
 )
 
 from sageparse import lower
-from sageparse.preparser import preparse, preparse_file, research
+from sageparse.preparser import _native_preparse, _native_preparse_file, preparse, preparse_file, research, set_products
 
 type SessionNamespace = dict[str, Any]
 
@@ -374,3 +377,66 @@ def test_sage_cli_preparse_is_the_research_preparser(tmp_path: Path) -> None:
     assert "Set([Integer(1), Integer(2)])" in generated, "brace notation is this preparser's; Sage's own leaves a set literal"
     assert "case -1:" in generated and "_sage_const_" not in generated, "Sage's own preparser rewrites integer patterns into invalid syntax"
     ast.parse(generated)
+
+
+def test_installed_preparser_uses_the_real_sage_calling_convention() -> None:
+    from sage.repl import preparse as installed
+
+    assert inspect.signature(installed.preparse) == inspect.signature(_native_preparse)
+    assert inspect.signature(installed.preparse_file) == inspect.signature(_native_preparse_file)
+    assert installed.preparse is preparse
+    assert installed.preparse_file is preparse_file
+    assert ast.dump(ast.parse(installed.preparse("sage: 2^3", False, False, True, False))) == ast.dump(ast.parse("2**3"))
+    assert installed.preparse(line="2^3", numeric_literals=False) == "2**3"
+    assert _execute(installed.preparse_file("r = 2^3", {}, False))["r"] == 8
+    with pytest.raises(TypeError):
+        installed.preparse("2", unknown_mode=True)
+    with pytest.raises(TypeError):
+        installed.preparse_file("2", {}, False, False)
+
+
+@pytest.fixture
+def restore_product_level() -> Iterator[None]:
+    from sage.repl import preparse as installed
+
+    previous = installed.implicit_multiplication()
+    yield
+    installed.implicit_multiplication(previous)
+
+
+@pytest.mark.usefixtures("restore_product_level")
+@pytest.mark.parametrize(
+    "level, source",
+    [(1, "2x"), (1, "2.5x"), (2, "(x+1)y"), (3, "x y"), (5, "(x+1)y"), (10, "f(a)(b)")],
+)
+def test_native_implicit_multiplication_levels(level: int, source: str) -> None:
+    from sage.repl.preparse import implicit_mul, implicit_multiplication
+
+    assert builtins.__dict__["implicit_multiplication"] is implicit_multiplication
+    implicit_multiplication(level)
+    assert implicit_multiplication() == level
+    expected = implicit_mul(source, level=level)
+    actual = preparse(source, numeric_literals=False)
+    assert ast.dump(ast.parse(actual)) == ast.dump(ast.parse(expected))
+
+
+@pytest.mark.usefixtures("restore_product_level")
+def test_owned_product_modes_and_native_setting_share_session_state() -> None:
+    from sage.repl.preparse import implicit_multiplication
+
+    implicit_multiplication(False)
+    assert implicit_multiplication() == 0
+    assert preparse("2x", numeric_literals=False) == "2x"
+    implicit_multiplication(True)
+    assert implicit_multiplication() == 5
+    assert preparse("2x", numeric_literals=False) == "2*x"
+    assert set_products("numeric") == "implicit"
+    assert implicit_multiplication() == 1
+    assert preparse("x y", numeric_literals=False) == "x y"
+    assert preparse("(x+1)y", numeric_literals=False) == "(x+1)y"
+    assert set_products("parenthesized") == "numeric"
+    assert implicit_multiplication() == 2
+    assert preparse("x y", numeric_literals=False) == "x y"
+    assert preparse("(x+1)y", numeric_literals=False) == "(x+1)*y"
+    assert set_products("explicit") == "parenthesized"
+    assert implicit_multiplication() == 0
