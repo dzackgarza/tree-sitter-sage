@@ -20,7 +20,6 @@ lowered load directives.
 import ast
 import contextlib
 import io
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -363,7 +362,7 @@ def test_sage_cli_preparse_is_the_research_preparser(tmp_path: Path) -> None:
     source.write_text("def classify(x):\n    match x:\n        case -1:\n            return -1\n        case _:\n            return x\nS = {1, 2}\n")
 
     subprocess.run(
-        [os.environ.get("SAGE_PREPARSE_BIN", str(Path(sys.executable).with_name("sage-preparse"))), source.name],
+        [str(Path(sys.executable).with_name("sage-preparse")), source.name],
         cwd=tmp_path,
         check=True,
         capture_output=True,
