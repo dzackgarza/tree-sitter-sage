@@ -149,25 +149,34 @@ def test_loader_compiles_source_bytes_with_original_filename(tmp_path: Path) -> 
     assert namespace["LABEL"] == "α"
 
 
-def test_importer_install_uninstall_round_trip(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The opt-in finder can be removed and restored without losing other finders."""
+def test_importer_install_uninstall_round_trip(tree: Path) -> None:
+    """Exercise the actual interpreter's finder registry and restore its original contents."""
     from importlib.util import find_spec
 
     from sageparse.preparser.importer import SageFinder, install, uninstall
 
-    (tree / "finder_probe.sage").write_text("VALUE = 2^3\n")
-    monkeypatch.syspath_prepend(str(tree))
-    monkeypatch.setattr(sys, "meta_path", list(sys.meta_path))
-    original = [finder for finder in sys.meta_path if not isinstance(finder, SageFinder)]
-    uninstall()
-    assert sys.meta_path == original
-    assert find_spec("finder_probe") is None
-    install()
-    install()
-    assert len([finder for finder in sys.meta_path if isinstance(finder, SageFinder)]) == 1
-    assert find_spec("finder_probe") is not None
-    uninstall()
-    assert sys.meta_path == original
+    source = tree / "finder_probe.sage"
+    source.write_text("VALUE = 2^3\n")
+    saved_finders = list(sys.meta_path)
+    other_finders = [finder for finder in saved_finders if not isinstance(finder, SageFinder)]
+    sys.path.insert(0, str(tree))
+    try:
+        uninstall()
+        assert sys.meta_path == other_finders
+        assert find_spec("finder_probe") is None
+        install()
+        install()
+        finders = [finder for finder in sys.meta_path if isinstance(finder, SageFinder)]
+        assert len(finders) == 1
+        direct = finders[0].find_spec("finder_probe", [str(tree)])
+        assert direct is not None and direct.origin == str(source)
+        spec = find_spec("finder_probe")
+        assert spec is not None and spec.origin == str(source)
+        uninstall()
+        assert sys.meta_path == other_finders
+    finally:
+        sys.meta_path[:] = saved_finders
+        sys.path.remove(str(tree))
 
 
 def test_a_built_py_wins_over_its_sage_source(tree: Path) -> None:
