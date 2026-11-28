@@ -8,6 +8,8 @@ in a Sage session for this reason, and
 ``test_the_suite_runs_in_a_sage_session`` below checks that here rather
 than trusting the ``_sage-pytest`` recipe to keep doing it.
 
+The wrapped literal type is checked against Sage's Integer class.
+
 The core's Sage-free claim is not established by these tests being
 optional — it is checked on the import graph, in
 ``test_sage_free_core``.
@@ -15,17 +17,16 @@ optional — it is checked on the import graph, in
 
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
 import textwrap
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from sage.rings.integer import Integer
 
-# The parent type of a wrapped literal, asserted against below rather than
-# spelled twice.
 INTEGER = Integer.__name__
 
 PACKAGE = {
@@ -74,11 +75,6 @@ def _run(cwd: Path, body: str) -> str:
     return result.stdout
 
 
-# ---------------------------------------------------------------------------
-# The importer
-# ---------------------------------------------------------------------------
-
-
 def test_a_sage_package_imports_like_any_other(tree: Path) -> None:
     out = _run(
         tree,
@@ -97,8 +93,7 @@ def test_a_sage_package_imports_like_any_other(tree: Path) -> None:
 
 
 def test_module_identity_is_pythons(tree: Path) -> None:
-    # Sage's own load() executes into a namespace and produces no module;
-    # the point of a loader is that everything below is ordinary.
+    """Loading must create an ordinary Python module, unlike Sage's load()."""
     out = _run(
         tree,
         """
@@ -117,8 +112,7 @@ def test_module_identity_is_pythons(tree: Path) -> None:
 
 
 def test_a_traceback_names_the_sage_file_and_line(tree: Path) -> None:
-    # The raise sits below a construct that lowers onto one line, so this
-    # fails if the padding ever stops holding the geometry.
+    """An exception below a lowered construct retains the original line number."""
     source = (tree / "mypkg" / "algorithms.sage").read_text().splitlines()
     expected_line = source.index('    raise ValueError("raised from Sage source")') + 1
     out = _run(
@@ -137,6 +131,45 @@ def test_a_traceback_names_the_sage_file_and_line(tree: Path) -> None:
     assert out.strip() == f"True {expected_line}"
 
 
+def test_loader_compiles_source_bytes_with_original_filename(tmp_path: Path) -> None:
+    """The SourceFileLoader callback preserves Sage source locations."""
+    from sageparse.preparser import runtime_namespace
+    from sageparse.preparser.importer import SageLoader
+
+    source = tmp_path / "loader_probe.sage"
+    contents = "VALUE = 2^3\nLABEL = 'α'\n"
+    source.write_text(contents, encoding="utf-8")
+    loader = SageLoader("loader_probe", str(source))
+    code = loader.source_to_code(source.read_bytes(), source)
+    namespace = runtime_namespace()
+    exec(code, namespace)
+    assert code.co_filename == str(source)
+    assert namespace["VALUE"] == 8
+    assert isinstance(namespace["VALUE"], Integer)
+    assert namespace["LABEL"] == "α"
+
+
+def test_importer_install_uninstall_round_trip(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The opt-in finder can be removed and restored without losing other finders."""
+    from importlib.util import find_spec
+
+    from sageparse.preparser.importer import SageFinder, install, uninstall
+
+    (tree / "finder_probe.sage").write_text("VALUE = 2^3\n")
+    monkeypatch.syspath_prepend(str(tree))
+    monkeypatch.setattr(sys, "meta_path", list(sys.meta_path))
+    original = [finder for finder in sys.meta_path if not isinstance(finder, SageFinder)]
+    uninstall()
+    assert sys.meta_path == original
+    assert find_spec("finder_probe") is None
+    install()
+    install()
+    assert len([finder for finder in sys.meta_path if isinstance(finder, SageFinder)]) == 1
+    assert find_spec("finder_probe") is not None
+    uninstall()
+    assert sys.meta_path == original
+
+
 def test_a_built_py_wins_over_its_sage_source(tree: Path) -> None:
     (tree / "mypkg" / "other.sage").write_text("WHICH = 'sage'\n")
     (tree / "mypkg" / "other.py").write_text("WHICH = 'py'\n")
@@ -152,13 +185,7 @@ def test_a_built_py_wins_over_its_sage_source(tree: Path) -> None:
 
 
 def test_importing_the_compiler_alone_changes_no_import_semantics(tree: Path) -> None:
-    # `import mypkg` always succeeds — any directory is a namespace
-    # package — so the claim is about the module, not the directory:
-    # without the finder installed, nothing reaches the .sage source.
-    # A host interpreter may preinstall the finder at startup (the research
-    # venv ships a sitecustomize that does exactly that), so the probe first
-    # strips startup-installed sageparse machinery; the claim under test is
-    # that importing the compiler itself puts none of it back.
+    """Remove any host-installed finder before verifying compiler-only imports. A namespace package itself is importable without the finder."""
     probe = textwrap.dedent(
         """\
         import importlib.util
@@ -188,25 +215,12 @@ def test_importing_the_compiler_alone_changes_no_import_semantics(tree: Path) ->
     assert result.stdout.splitlines() == ["True", "True"]
 
 
-# ---------------------------------------------------------------------------
-# The build backend
-# ---------------------------------------------------------------------------
-
-
 def test_lower_tree_produces_importable_python(tree: Path, tmp_path: Path) -> None:
-    out = _run(
-        tree,
-        f"""
-        from pathlib import Path
-        import sageparse.preparser
-        from sageparse.build import lower_tree
-        written = lower_tree(Path("."), Path({str(tmp_path / "built")!r}))
-        print(sorted(p.name for p in written))
-        """,
-    )
-    assert "['__init__.py', 'algorithms.py']" in out
+    from sageparse.build import lower_tree
 
     built = tmp_path / "built"
+    written = lower_tree(tree, built)
+    assert sorted(p.relative_to(built).as_posix() for p in written) == ["mypkg/__init__.py", "mypkg/algorithms.py"]
     out = _run(
         built,
         """
@@ -219,6 +233,7 @@ def test_lower_tree_produces_importable_python(tree: Path, tmp_path: Path) -> No
 
 
 def test_a_built_module_needs_no_compiler(tree: Path, tmp_path: Path) -> None:
+    """Runtime-name metadata is plain data, not a compiler dependency."""
     _run(
         tree,
         f"""
@@ -230,9 +245,6 @@ def test_a_built_module_needs_no_compiler(tree: Path, tmp_path: Path) -> None:
     )
     generated = (tmp_path / "clean" / "mypkg" / "algorithms.py").read_text()
     body = generated.split("\n", 1)[1]
-    # The one sanctioned appearance of the compiler's name is the
-    # `__sageparse_runtime_names__` metadata constant — plain data naming
-    # the injected runtime bindings, not a dependency on the compiler.
     compiler_mentions = [line for line in body.splitlines() if "sageparse" in line]
     assert all(
         line.startswith("__sageparse_runtime_names__ =") for line in compiler_mentions
@@ -259,7 +271,7 @@ def test_the_prelude_imports_only_the_names_used(tree: Path, tmp_path: Path) -> 
 
 
 @pytest.fixture
-def core_defaults() -> Iterator[None]:
+def core_defaults() -> Iterator[Callable[[str], str]]:
     """Preparser settings as a plain ``sageparse.preparser`` install has them.
 
     A session that has loaded a dialect is not the default one — the
@@ -269,14 +281,16 @@ def core_defaults() -> Iterator[None]:
     against the core settings, not against whatever the session picked
     up.
     """
-    from sageparse.preparser import implicit_multiplication
+    from sageparse.preparser import implicit_multiplication, preparse_file
 
     previous = implicit_multiplication(False)
-    yield
+    yield preparse_file
     implicit_multiplication(previous)
 
 
-def test_the_notation_demo_runs_and_computes(core_defaults: None) -> None:
+def test_the_notation_demo_runs_and_computes(
+    core_defaults: Callable[[str], str], capsys: pytest.CaptureFixture[str]
+) -> None:
     r"""`demo/notation.sage` is executable Sage, not a syntax display.
 
     QC preparses it and byte-compiles the result, which proves the
@@ -292,22 +306,19 @@ def test_the_notation_demo_runs_and_computes(core_defaults: None) -> None:
     2^127-1 is a Mersenne prime, 10! is 3628800, and [0,-1; 1,0] is the
     quarter-turn, so it has order 4.
     """
-    from sageparse.preparser import preparse_file
-
     source = (Path(__file__).resolve().parent.parent / "demo" / "notation.sage").read_text()
-    script = "from sage.all_cmdline import *\n" + preparse_file(source)
-    namespace: dict = {}
+    script = "from sage.all_cmdline import *\n" + core_defaults(source)
+    namespace: dict = {"__name__": "__main__"}
     exec(compile(script, "<demo>", "exec"), namespace)
 
     computed = namespace["demonstrate"]()
+    assert ast.literal_eval(capsys.readouterr().out) == computed
     assert computed["mersenne_is_prime"] is True
     assert computed["arrangements"] == 3628800
     assert computed["conic_factors"] is True
     assert computed["generators"] == 5
     assert computed["squares"] == [n * n for n in range(1, 11)]
     assert computed["rotation_order"] == 4
-    # `^` is exponentiation, so this is the exact Mersenne prime rather
-    # than the 2 xor 127 a plain Python reading would produce.
     assert namespace["MERSENNE"] == 2**127 - 1
 
 
@@ -327,8 +338,6 @@ def test_the_prelude_reads_references_not_prose(tmp_path: Path) -> None:
 
     generated = lower_file(source, tmp_path / "prose.py").read_text()
 
-    # The prelude precedes the module body, so it is everything before
-    # the docstring -- which is the one place the nouns legitimately are.
     prelude = generated.split('"""')[0]
     assert "from sage.rings.integer import Integer" in prelude, "2^3 emits Integer, so its import belongs"
     assert "matrix" not in prelude, "the docstring's nouns are not references"
@@ -346,8 +355,9 @@ def test_every_emitted_name_is_bound_by_both_frontends() -> None:
     """
     import sageparse.runtime
     from sageparse import RUNTIME_NAMES
-    from sageparse.preparser import runtime_imports
+    from sageparse.preparser import runtime_imports, runtime_names, runtime_namespace
 
+    assert set(runtime_names()) == set(runtime_namespace()) == set(runtime_imports())
     assert set(RUNTIME_NAMES) == set(sageparse.runtime.NAMESPACE), "the importer binds what the core emits"
     assert set(RUNTIME_NAMES) <= set(runtime_imports()), "a built module imports what the core emits"
 
@@ -368,8 +378,6 @@ def test_the_literal_constructors_build_sage_numbers(tmp_path: Path) -> None:
     namespace: dict = {}
     exec(compile(generated, "<numbers>", "exec"), namespace)
 
-    # 1/2 and 3/2 are exact in binary, so an exact Sage real compares
-    # equal to them; the point is the type, not float tolerance.
     assert namespace["REAL"] + namespace["REAL"] == 3
     assert namespace["IMAGINARY"] ** 2 == -4
 
