@@ -20,7 +20,7 @@ module.exports = ({alias, choice, field, optional, prec, repeat1, seq, commaSep1
     $.true,
     $.false,
     $.none,
-    seq(optional('-'), choice($.integer, $.float)),
+    seq(optional(choice('+', '-')), choice($.integer, $.float)),
     $.complex_pattern,
     $.dotted_name,
     '_',
@@ -78,7 +78,7 @@ module.exports = ({alias, choice, field, optional, prec, repeat1, seq, commaSep1
   ),
 
   complex_pattern: $ => prec(1, seq(
-    optional('-'),
+    optional(choice('+', '-')),
     choice($.integer, $.float),
     choice('+', '-'),
     choice($.integer, $.float),
