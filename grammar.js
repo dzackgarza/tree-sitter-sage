@@ -1,7 +1,8 @@
-const {PREC} = require('./grammar/common');
-const statements = require('./grammar/statements');
-const patterns = require('./grammar/patterns');
-const expressions = require('./grammar/expressions');
+const {PREC, separators} = require('./grammar/common');
+const dsl = {alias, choice, field, optional, prec, repeat, repeat1, seq, token, ...separators({seq, repeat})};
+const statements = require('./grammar/statements')(dsl);
+const patterns = require('./grammar/patterns')(dsl);
+const expressions = require('./grammar/expressions')(dsl);
 
 const implicitMultiplication = require('./features/implicit_multiplication');
 const factorial = require('./features/factorial');

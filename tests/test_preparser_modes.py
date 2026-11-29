@@ -18,7 +18,6 @@ lowered load directives.
 """
 
 import ast
-import builtins
 import contextlib
 import inspect
 import io
@@ -409,11 +408,13 @@ def restore_product_level() -> Iterator[Callable[..., int | None]]:
     [(1, "2x"), (1, "2.5x"), (2, "(x+1)y"), (3, "x y"), (5, "(x+1)y"), (10, "f(a)(b)")],
 )
 def test_native_implicit_multiplication_levels(restore_product_level: Callable[..., int | None], level: int, source: str) -> None:
+    from builtins import implicit_multiplication as builtin_implicit_multiplication
+
     from sage.repl.preparse import implicit_mul
 
     implicit_multiplication = restore_product_level
 
-    assert builtins.__dict__["implicit_multiplication"] is implicit_multiplication
+    assert builtin_implicit_multiplication is implicit_multiplication
     implicit_multiplication(level)
     assert implicit_multiplication() == level
     expected = implicit_mul(source, level=level)

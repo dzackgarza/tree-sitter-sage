@@ -345,6 +345,24 @@ def _span(start: int, then: int | None, stop: int) -> range:
     return range(start, stop + (1 if step > 0 else -1), step)
 
 
+def _indexed_generator_span(left: re.Match[str], right: re.Match[str], previous: str | None, before: str, after: str) -> tuple[list[str], bool]:
+    stem, suffix = left.group(1), left.group(3)
+    assert stem == right.group(1) and suffix == right.group(3), f"'...' between different stems: {before} and {after}"
+    prior = _INDEXED_NAME.fullmatch(previous) if previous else None
+    first = int(left.group(2))
+    last = int(right.group(2))
+    if prior is not None and prior.group(1) == stem and prior.group(3) == suffix:
+        return [f"{stem}{k}{suffix}" for k in _span(int(prior.group(2)), first, last)], True
+    return [f"{stem}{k}{suffix}" for k in _span(first, None, last)], False
+
+
+def _letter_generator_span(before: str, after: str, previous: str | None) -> tuple[list[str], bool]:
+    assert len(before) == 1 and len(after) == 1, f"'...' needs indexed or single-letter endpoints: {before}, {after}"
+    if previous is not None and len(previous) == 1:
+        return [chr(c) for c in _span(ord(previous), ord(before), ord(after))], True
+    return [chr(c) for c in _span(ord(before), None, ord(after))], False
+
+
 def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
     r"""Expand ``['a1', '...', 'a8']`` through ``'a8'`` at compile time.
 
@@ -377,19 +395,9 @@ def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
         left = _INDEXED_NAME.fullmatch(before)
         right = _INDEXED_NAME.fullmatch(after)
         if left and right:
-            assert left.group(1) == right.group(1) and left.group(3) == right.group(3), f"'...' between different stems: {before} and {after}"
-            stem, suffix = left.group(1), left.group(3)
-            prior = _INDEXED_NAME.fullmatch(previous) if previous else None
-            steps_from = prior is not None and prior.group(1) == stem and prior.group(3) == suffix
-            start = int(prior.group(2)) if steps_from and prior else int(left.group(2))
-            then = int(left.group(2)) if steps_from else None
-            names = [f"{stem}{k}{suffix}" for k in _span(start, then, int(right.group(2)))]
+            names, steps_from = _indexed_generator_span(left, right, previous, before, after)
         else:
-            assert len(before) == 1 and len(after) == 1, f"'...' needs indexed or single-letter endpoints: {before}, {after}"
-            steps_from = previous is not None and len(previous) == 1
-            start = ord(previous) if steps_from and previous else ord(before)
-            then = ord(before) if steps_from else None
-            names = [chr(c) for c in _span(start, then, ord(after))]
+            names, steps_from = _letter_generator_span(before, after, previous)
         assert names, f"'...' span names no generator: {before}, ..., {after}"
         if steps_from:
             expanded.pop()

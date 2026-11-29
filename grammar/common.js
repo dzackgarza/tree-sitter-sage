@@ -22,12 +22,14 @@ const PREC = {
 
 const SEMICOLON = ';';
 
-function commaSep1(rule) {
-  return sep1(rule, ',');
+function separators({seq, repeat}) {
+  function sep1(rule, separator) {
+    return seq(rule, repeat(seq(separator, rule)));
+  }
+  function commaSep1(rule) {
+    return sep1(rule, ',');
+  }
+  return {commaSep1, sep1};
 }
 
-function sep1(rule, separator) {
-  return seq(rule, repeat(seq(separator, rule)));
-}
-
-module.exports = {PREC, SEMICOLON, commaSep1, sep1};
+module.exports = {PREC, SEMICOLON, separators};

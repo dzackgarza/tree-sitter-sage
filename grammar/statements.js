@@ -1,6 +1,6 @@
-const {PREC, SEMICOLON, commaSep1, sep1} = require('./common');
+const {PREC, SEMICOLON} = require('./common');
 
-module.exports = {
+module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, token, commaSep1, sep1}) => ({
   module: $ => repeat($._statement),
 
   _statement: $ => choice(
@@ -424,4 +424,4 @@ module.exports = {
   )),
 
   dotted_name: $ => prec(1, sep1($.identifier, '.')),
-};
+});

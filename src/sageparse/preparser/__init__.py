@@ -200,8 +200,10 @@ def install() -> None:
     Idempotent, and refuses to install over a third party: a session
     that already routes preparsing somewhere else is a state this module
     cannot restore, so it says so rather than overwriting it.
+    The legacy bare name is registered in Python's module namespace with
+    the native Sage callable.
     """
-    builtins.__dict__["implicit_multiplication"] = implicit_multiplication
+    vars(builtins)["implicit_multiplication"] = implicit_multiplication
     if sage_preparse.preparse is preparse and sage_interpreter.preparse is preparse and sage_preparse.preparse_file is preparse_file:
         return
     if not (sage_preparse.preparse is _native_preparse and sage_interpreter.preparse is _native_preparse and sage_preparse.preparse_file is _native_preparse_file):

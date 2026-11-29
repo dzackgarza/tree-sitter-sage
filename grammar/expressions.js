@@ -1,6 +1,6 @@
-const {PREC, commaSep1} = require('./common');
+const {PREC} = require('./common');
 
-module.exports = {
+module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, token, commaSep1}) => ({
 
   _expression_within_for_in_clause: $ => choice(
     $.expression,
@@ -528,4 +528,4 @@ module.exports = {
 
   positional_separator: _ => '/',
   keyword_separator: _ => '*',
-};
+});

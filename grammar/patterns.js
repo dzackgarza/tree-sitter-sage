@@ -1,6 +1,6 @@
-const {PREC, commaSep1} = require('./common');
+const {PREC} = require('./common');
 
-module.exports = {
+module.exports = ({alias, choice, field, optional, prec, repeat1, seq, commaSep1}) => ({
 
   case_pattern: $ => prec(1, choice(
     alias($._as_pattern, $.as_pattern),
@@ -157,4 +157,4 @@ module.exports = {
     'as',
     field('alias', alias($.expression, $.as_pattern_target)),
   )),
-};
+});
