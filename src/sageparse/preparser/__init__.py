@@ -32,7 +32,7 @@ from sage.repl import interpreter as sage_interpreter
 from sage.repl import preparse as sage_preparse
 from sage.repl.load import load_wrap
 
-from sageparse import LoweringRule, Numbers, Products, lower
+from sageparse import LoweringRule, Numbers, Products, lower_python
 from sageparse.runtime import IMPORTS as _CORE_IMPORTS
 from sageparse.runtime import NAMESPACE as _CORE_NAMESPACE
 
@@ -156,7 +156,7 @@ def _preparse_cell(line: str, *, numbers: Numbers, timing: Literal["expand", "pr
         line = _strip_prompts(line)
     if timing == "expand":
         line = _wrap_time_statements(line)
-    return lower(line, numbers=numbers, products=_product_mode(), extensions=tuple(_extensions)).python
+    return lower_python(line, numbers=numbers, products=_product_mode(), extensions=tuple(_extensions))
 
 
 def _translate_cell(bound: BoundArguments) -> str:
