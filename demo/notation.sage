@@ -10,38 +10,31 @@ is the other side of that split and is tested separately.
 Written in core notation only — the notation any Sage session gets from
 ``sageparse.preparser``.  The research dialect's additions live with
 their own tests, not here.
+
+The examples cover exponentiation with exact Sage integers, postfix
+factorials, generator declarations (including compile-time name ranges),
+polynomial arithmetic, ellipsis ranges and semicolon-delimited matrix rows.
+Implicit multiplication is off by default, so the polynomial uses explicit
+products. The research dialect enables juxtaposition separately.
 """
 
-# `^` is exponentiation, not xor, and integer literals are Sage Integers
-# rather than machine ints -- so this is exact, not a float.
 MERSENNE = 2^127 - 1
 
-# Postfix factorial.
 ARRANGEMENTS = 10!
 
-# A generator declaration names the ring and binds its generators in one
-# statement.  `...` spans the names at compile time, so nothing
-# downstream ever sees an ellipsis.
 R.<x, y> = QQ[]
 S.<a0, ..., a4> = ZZ[]
 
-# Implicit multiplication -- juxtaposition as a product, `2x` for `2*x`
-# -- is off by default, as it is in Sage; `implicit_multiplication()`
-# turns it on, and the compiler tests cover it with it on.  This file is
-# core-default notation, so the product is written out.  It was not,
-# and the file only preparsed because the research dialect happened to
-# be loaded in the session preparsing it.
 CONIC = x^2 + 2*x*y + y^2
 
-# An ellipsis range builds the whole list.
 SQUARES = [n^2 for n in [1..10]]
 
-# Matrix literals use a semicolon between rows.
 ROTATION = [0, -1; 1, 0]
 
 
 def demonstrate() -> dict:
     """Values a caller can check, computed from the notation above."""
+    assert (a0, a1, a2, a3, a4) == S.gens()
     return {
         "mersenne_is_prime": MERSENNE.is_prime(),
         "arrangements": ARRANGEMENTS,
@@ -50,3 +43,7 @@ def demonstrate() -> dict:
         "squares": SQUARES,
         "rotation_order": ROTATION.multiplicative_order(),
     }
+
+
+if __name__ == "__main__":
+    print(demonstrate())

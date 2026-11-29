@@ -1,0 +1,17 @@
+name: Main QC
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+jobs:
+  qc-ci:
+    uses: dzackgarza/ai-review-ci/.github/workflows/_qc.yml@main
+    permissions:
+      contents: read
+      issues: read
+    with:
+      tier: test-ci
+      enforcement: all
+      profile: 'sage'
+      infra_ref: 'main'
+      setup_recipe: ci-provision-sage

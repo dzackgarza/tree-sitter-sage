@@ -2,12 +2,10 @@ LANGUAGE_NAME := tree-sitter-sage
 HOMEPAGE_URL := https://github.com/tree-sitter/tree-sitter-sage
 VERSION := 0.5.0
 
-# repository
 SRC_DIR := src
 
 TS ?= tree-sitter
 
-# install directory layout
 PREFIX ?= /usr/local
 DATADIR ?= $(PREFIX)/share
 INCLUDEDIR ?= $(PREFIX)/include
@@ -15,20 +13,16 @@ LIBDIR ?= $(PREFIX)/lib
 BINDIR ?= $(PREFIX)/bin
 PCLIBDIR ?= $(LIBDIR)/pkgconfig
 
-# source/object files
 PARSER := $(SRC_DIR)/parser.c
 EXTRAS := $(filter-out $(PARSER),$(wildcard $(SRC_DIR)/*.c))
 OBJS := $(patsubst %.c,%.o,$(PARSER) $(EXTRAS))
 
-# flags
 ARFLAGS ?= rcs
 override CFLAGS += -I$(SRC_DIR) -std=c11 -fPIC
 
-# ABI versioning
 SONAME_MAJOR = $(shell sed -n 's/\#define LANGUAGE_VERSION //p' $(PARSER))
 SONAME_MINOR = $(word 1,$(subst ., ,$(VERSION)))
 
-# OS-specific bits
 MACHINE := $(shell $(CC) -dumpmachine)
 
 ifneq ($(findstring darwin,$(MACHINE)),)
@@ -72,8 +66,8 @@ $(LANGUAGE_NAME).pc: bindings/c/$(LANGUAGE_NAME).pc.in
 		-e 's|@PROJECT_HOMEPAGE_URL@|$(HOMEPAGE_URL)|' \
 		-e 's|@CMAKE_INSTALL_PREFIX@|$(PREFIX)|' $< > $@
 
-$(SRC_DIR)/grammar.json: grammar.js
-	$(TS) generate --no-parser $^
+$(SRC_DIR)/grammar.json: grammar.js $(wildcard grammar/*.js features/*.js)
+	$(TS) generate --no-parser $<
 
 $(PARSER): $(SRC_DIR)/grammar.json
 	$(TS) generate $^
