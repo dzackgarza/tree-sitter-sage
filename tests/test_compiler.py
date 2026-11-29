@@ -82,43 +82,43 @@ def test_incremental_source_map_translates_like_a_fresh_one() -> None:
 
 
 def test_error_regions_pass_through_unlowered() -> None:
-    # sage#38949: `0..2` outside brackets is invalid; upstream reported
-    # the error on the wrong line, and lowering recovered fragments here
-    # once produced accidentally-compilable garbage.  The correct outer
-    # loop still lowers; the broken line reaches CPython verbatim.
+    """sage#38949: `0..2` outside brackets is invalid; upstream reported
+    the error on the wrong line, and lowering recovered fragments here
+    once produced accidentally-compilable garbage.  The correct outer
+    loop still lowers; the broken line reaches CPython verbatim.
+    """
     result = lower("for a in [0..2]:\n    for b in 0..2:\n        pass\n")
     assert "ellipsis_range" in result.python.splitlines()[0]
-    try:
+    with pytest.raises(SyntaxError) as caught:
         compile(result.python, "<cell>", "exec")
-        raise AssertionError("invalid input compiled")
-    except SyntaxError as error:
-        assert error.lineno == 2
+    assert caught.value.lineno == 2
 
 
 def test_literal_assignment_stays_a_clean_error() -> None:
-    # sage#24971: `0 = x` upstream becomes a symbolic-function definition
-    # that rebinds the name Integer.
+    """sage#24971: `0 = x` upstream becomes a symbolic-function definition
+    that rebinds the name Integer.
+    """
     result = lower("0 = x\n")
     assert result.python == "0 = x\n"
 
 
 def test_unbalanced_symbolic_assignment_stays_an_error() -> None:
-    # sage#17434: `f(x) = 1 ) + ( cos(x)` upstream silently produces
-    # valid Python.
+    """sage#17434: `f(x) = 1 ) + ( cos(x)` upstream silently produces
+    valid Python.
+    """
     result = lower("f(x) = 1 ) + ( cos(x)\n")
-    try:
+    with pytest.raises(SyntaxError) as caught:
         compile(result.python, "<cell>", "exec")
-        raise AssertionError("invalid input compiled")
-    except SyntaxError as error:
-        assert error.lineno == 1
+    assert caught.value.lineno == 1
 
 
 def test_generator_ellipsis_expands_at_compile_time() -> None:
-    # research#catalogue: `L.<a1, ..., a8>` is pure string manipulation,
-    # so the compiler expands it — downstream code sees only real names
-    # and stays focused on the mathematics.  (Stock Sage instead emits a
-    # literal 'Ellipsis' slot for constructors to interpret; the
-    # compiler once even dropped the slot outright.)
+    """research#catalogue: `L.<a1, ..., a8>` is pure string manipulation,
+    so the compiler expands it — downstream code sees only real names
+    and stays focused on the mathematics.  (Stock Sage instead emits a
+    literal 'Ellipsis' slot for constructors to interpret; the
+    compiler once even dropped the slot outright.)
+    """
     result = lower("L.<a1, ..., a8> = IntegralLattice('E8')\n")
     names = ", ".join(f"'a{i}'" for i in range(1, 9))
     assert result.python == (f"L = IntegralLattice('E8', names=({names},)); (a1, a2, a3, a4, a5, a6, a7, a8,) = L._first_ngens(8)\n")
@@ -137,8 +137,9 @@ def test_generator_ellipsis_letter_range() -> None:
 
 
 def test_generator_ellipsis_rejects_malformed_spans() -> None:
-    # Mismatched stems cannot expand; failing at preparse beats emitting
-    # a wrong declaration.
+    """Mismatched stems cannot expand; failing at preparse beats emitting
+    a wrong declaration.
+    """
     with pytest.raises(AssertionError):
         lower("L.<a1, ..., b8> = X(8)\n")
     with pytest.raises(AssertionError):
@@ -146,9 +147,10 @@ def test_generator_ellipsis_rejects_malformed_spans() -> None:
 
 
 def test_rules_never_fire_over_error_bearing_nodes() -> None:
-    # The silent-drop class: a construct with an internal parse error
-    # must never lower to shorter output — the broken text survives and
-    # CPython rejects it at its real position.
+    """The silent-drop class: a construct with an internal parse error
+    must never lower to shorter output — the broken text survives and
+    CPython rejects it at its real position.
+    """
     result = lower("L.<a, ?, b> = X(2)\n")
     assert "a, ?, b" in result.python
     with pytest.raises(SyntaxError):
@@ -156,10 +158,11 @@ def test_rules_never_fire_over_error_bearing_nodes() -> None:
 
 
 def test_generator_ellipsis_infers_a_step_from_the_first_two_names() -> None:
-    # `x0, x2, ..., x10` is Haskell's `[a,b..c]`: the step is `b - a`, so
-    # this names six generators, not the eleven of a step-1 walk.  The
-    # expansion once took `x2` as the left endpoint and walked to `x10`
-    # by ones, silently building a ten-generator ring.
+    """`x0, x2, ..., x10` is Haskell's `[a,b..c]`: the step is `b - a`, so
+    this names six generators, not the eleven of a step-1 walk.  The
+    expansion once took `x2` as the left endpoint and walked to `x10`
+    by ones, silently building a ten-generator ring.
+    """
     result = lower("R.<x0, x2, ..., x10> = ZZ[]\n")
     assert "R = ZZ['x0, x2, x4, x6, x8, x10']" in result.python
     assert "(x0, x2, x4, x6, x8, x10,) = R._first_ngens(6)" in result.python
@@ -171,30 +174,31 @@ def test_generator_ellipsis_step_applies_to_letter_ranges() -> None:
 
 
 def test_generator_ellipsis_matches_the_decided_span_semantics() -> None:
-    # These expectations belong to Haskell's `[a,b..c]` and Sage's own
-    # `ellipsis_range`, not to this compiler.  Each row carries the two
-    # calls that produced it, run against `ghc` and a live Sage: a step
-    # that overshoots truncates rather than failing, and a span that
-    # cannot ascend is empty.  Reproducing them by hand invented a third
-    # dialect, which is what these rows exist to prevent.
-    #   [0,3..10]                          == [0, 3, 6, 9]
-    #   ellipsis_range(0, 3, Ellipsis, 10) == [0, 3, 6, 9]
+    """These expectations belong to Haskell's `[a,b..c]` and Sage's own
+    `ellipsis_range`, not to this compiler.  Each row carries the two
+    calls that produced it, run against `ghc` and a live Sage: a step
+    that overshoots truncates rather than failing, and a span that
+    cannot ascend is empty.  Reproducing them by hand invented a third
+    dialect, which is what these rows exist to prevent.
+      [0,3..10]                          == [0, 3, 6, 9]
+      ellipsis_range(0, 3, Ellipsis, 10) == [0, 3, 6, 9]
+      [5..5]                        == [5]
+      ellipsis_range(5, Ellipsis, 5) == [5]
+      ['a','c'..'i']                == "acegi"
+      [10..0]                        == []
+      ellipsis_range(10, Ellipsis, 0) == [] — legal as numbers, but a
+      declaration naming nothing would emit `(,) = R._first_ngens(0)`.
+      (ghc warns on this span too, under -Wempty-enumerations.)
+    The one case the references disagree on. `[0,0..10]` is an
+    infinite list of zeros in Haskell; `ellipsis_range(0, 0, ..., 10)`
+    and `range` both raise. Sage wins — a ring cannot have infinitely
+    many generators all named x0.
+    """
     assert "names=('x0', 'x3', 'x6', 'x9',)" in lower("R.<x0, x3, ..., x10> = Lattice(4)\n").python
-    #   [5..5]                        == [5]
-    #   ellipsis_range(5, Ellipsis, 5) == [5]
     assert "names=('x5',)" in lower("R.<x5, ..., x5> = Lattice(1)\n").python
-    #   ['a','c'..'i']                == "acegi"
     assert "names=('a', 'c', 'e', 'g', 'i',)" in lower("L.<a, c, ..., i> = Lattice(5)\n").python
-    #   [10..0]                        == []
-    #   ellipsis_range(10, Ellipsis, 0) == [] — legal as numbers, but a
-    #   declaration naming nothing would emit `(,) = R._first_ngens(0)`.
-    #   (ghc warns on this span too, under -Wempty-enumerations.)
     with pytest.raises(AssertionError):
         lower("R.<x10, ..., x0> = Lattice(0)\n")
-    # The one case the references disagree on. `[0,0..10]` is an
-    # infinite list of zeros in Haskell; `ellipsis_range(0, 0, ..., 10)`
-    # and `range` both raise. Sage wins — a ring cannot have infinitely
-    # many generators all named x0.
     with pytest.raises(ValueError):
         lower("R.<x0, x0, ..., x10> = Lattice(2)\n")
 

@@ -24,6 +24,8 @@
   ],
   "files": [
     "grammar.js",
+    "grammar/*.js",
+    "features/*.js",
     "tree-sitter.json",
     "binding.gyp",
     "prebuilds/**",
@@ -41,7 +43,7 @@
     "eslint-config-treesitter": "^1.0.2",
     "prebuildify": "^6.0.1",
     "tree-sitter": "^0.25.1",
-    "tree-sitter-cli": "^0.26.9"
+    "tree-sitter-cli": "0.26.9"
   },
   "peerDependencies": {
     "tree-sitter": "^0.25.0"
@@ -53,7 +55,7 @@
   },
   "scripts": {
     "install": "node-gyp-build",
-    "lint": "eslint grammar.js",
+    "lint": "eslint grammar.js grammar/*.js features/*.js",
     "prestart": "tree-sitter build --wasm",
     "start": "tree-sitter playground",
     "test": "node --test bindings/node/*_test.js"
