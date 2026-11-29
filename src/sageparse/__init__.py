@@ -11,7 +11,8 @@ importable in any Python environment.  ``lower(source,
 numbers="wrapped", previous=None, extensions=(), products="implicit")``
 returns :class:`LoweredSource` (ordinary Python plus a
 :class:`SourceMap` translating positions in both directions), with
-incremental parse reuse via ``previous``.
+incremental parse reuse via ``previous``. ``lower_python`` returns only
+Python text when source-map segments are not needed.
 
 The replacement itself is :mod:`sageparse.preparser`, which installs
 over Sage's hooks when imported.  Optional notation lives in
@@ -31,18 +32,15 @@ import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from dataclasses import field as dataclass_field
-from typing import Literal
 
 import tree_sitter_sage
 
+from sageparse.source_map import LoweredSource as LoweredSource
+from sageparse.source_map import Numbers as Numbers
+from sageparse.source_map import Products as Products
 from sageparse.source_map import Segment as Segment
 from sageparse.source_map import SourceMap as SourceMap
 from tree_sitter import Language, Node, Parser, Tree
-
-Numbers = Literal["wrapped", "raw"]
-
-Products = Literal["implicit", "explicit", "numeric", "parenthesized", "adjacent"]
 
 _LANGUAGE = Language(tree_sitter_sage.language())
 _PARSER = Parser(_LANGUAGE)
@@ -171,23 +169,6 @@ def _segments(node: Node, context: _Context) -> list[Segment]:
             )
         )
     return segments
-
-
-@dataclass(frozen=True)
-class LoweredSource:
-    """The compiler's output: ordinary Python plus its source map.
-
-    The parse tree is retained so a subsequent :func:`lower` call can
-    reuse it incrementally.  Passing this object as ``previous``
-    consumes it: the retained tree is edited in place, so keep only the
-    returned object for further edits.
-    """
-
-    python: str
-    source_map: SourceMap
-    _tree: Tree | None = dataclass_field(default=None, repr=False, compare=False)
-    _numbers: Numbers = dataclass_field(default="wrapped", repr=False, compare=False)
-    _products: Products = dataclass_field(default="implicit", repr=False, compare=False)
 
 
 def _lower(node: Node, context: _Context) -> str:
@@ -557,6 +538,29 @@ def _byte_point(encoded: bytes, offset: int) -> tuple[int, int]:
     return prefix.count(b"\n"), offset - (prefix.rfind(b"\n") + 1)
 
 
+def _lower_context(encoded: bytes, numbers: Numbers, extensions: Sequence[Mapping[str, LoweringRule]], products: Products) -> _Context:
+    rules: dict[str, LoweringRule] = dict(_LOWERINGS)
+    for extension in extensions:
+        rules.update(extension)
+    return _Context(source=encoded, rules=rules, numbers=numbers, products=products)
+
+
+def lower_python(
+    source: str,
+    numbers: Numbers = "wrapped",
+    extensions: Sequence[Mapping[str, LoweringRule]] = (),
+    products: Products = "implicit",
+) -> str:
+    """Compile to Python text without allocating source-map segments.
+
+    Use `lower` when source positions or incremental parsing are needed.
+    """
+    encoded = source.encode("utf-8")
+    tree = _PARSER.parse(encoded)
+    _assert_identifier_normalization_is_injective(tree, encoded)
+    return _lower(tree.root_node, _lower_context(encoded, numbers, extensions, products))
+
+
 def lower(
     source: str,
     numbers: Numbers = "wrapped",
@@ -573,9 +577,6 @@ def lower(
     a fresh ``lower(source)``; ``previous`` is consumed.
     """
     encoded = source.encode("utf-8")
-    rules: dict[str, LoweringRule] = dict(_LOWERINGS)
-    for extension in extensions:
-        rules.update(extension)
     old_tree = None
     if previous is not None and previous._tree is not None and previous._numbers == numbers and previous._products == products:
         old = previous.source_map.original.encode("utf-8")
@@ -602,7 +603,7 @@ def lower(
     else:
         tree = _PARSER.parse(encoded)
     _assert_identifier_normalization_is_injective(tree, encoded)
-    context = _Context(source=encoded, rules=rules, numbers=numbers, products=products)
+    context = _lower_context(encoded, numbers, extensions, products)
     segments = tuple(_segments(tree.root_node, context))
     python = "".join(segment.text for segment in segments)
     return LoweredSource(

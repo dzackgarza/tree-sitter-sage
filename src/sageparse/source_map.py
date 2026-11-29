@@ -3,6 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
+from typing import Literal
+
+from tree_sitter import Tree
+
+Numbers = Literal["wrapped", "raw"]
+
+Products = Literal["implicit", "explicit", "numeric", "parenthesized", "adjacent"]
 
 
 @dataclass(frozen=True)
@@ -100,3 +108,20 @@ class SourceMap:
         last_newline = prefix.rfind(b"\n")
         original_column = original_offset - (last_newline + 1)
         return original_line, original_column
+
+
+@dataclass(frozen=True)
+class LoweredSource:
+    """The compiler's output: ordinary Python plus its source map.
+
+    The parse tree is retained so a subsequent :func:`lower` call can
+    reuse it incrementally.  Passing this object as ``previous``
+    consumes it: the retained tree is edited in place, so keep only the
+    returned object for further edits.
+    """
+
+    python: str
+    source_map: SourceMap
+    _tree: Tree | None = dataclass_field(default=None, repr=False, compare=False)
+    _numbers: Numbers = dataclass_field(default="wrapped", repr=False, compare=False)
+    _products: Products = dataclass_field(default="implicit", repr=False, compare=False)

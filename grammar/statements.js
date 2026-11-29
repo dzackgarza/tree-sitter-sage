@@ -36,6 +36,7 @@ module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, t
   ),
 
   import_statement: $ => seq(
+    optional('lazy'),
     'import',
     $._import_list,
   ),
@@ -58,6 +59,7 @@ module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, t
   ),
 
   import_from_statement: $ => seq(
+    optional('lazy'),
     'from',
     field('module_name', choice(
       $.relative_import,
