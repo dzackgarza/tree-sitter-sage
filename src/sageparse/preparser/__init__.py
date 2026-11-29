@@ -176,18 +176,16 @@ def _translate_file(bound: BoundArguments) -> str:
     """Preparse a Sage file with timing and load/attach protocols.
 
     The native globals and numeric_literals arguments are accepted as
-    before; inline wrapping replaces the native constant hoisting.
+    before; inline wrapping replaces the native constant hoisting. Bare
+    directives are normalized before lowering so binding rules see the whole file.
     """
     contents = bound.arguments["contents"]
     assert isinstance(contents, str), "preparse_file expects a string"
-    lines: list[str] = []
-    start = 0
-    for directive in _LOAD_ATTACH.finditer(contents):
-        lines += _preparse_cell(contents[start : directive.start()], numbers="wrapped", timing="expand", prompts="preserve").splitlines()
-        lines.append(directive.group(1) + load_wrap(directive.group(3), directive.group(2) == "attach"))
-        start = directive.end()
-    lines += _preparse_cell(contents[start:], numbers="wrapped", timing="expand", prompts="preserve").splitlines()
-    return "\n".join(lines)
+    contents = _LOAD_ATTACH.sub(
+        lambda directive: directive.group(1) + load_wrap(directive.group(3), directive.group(2) == "attach"),
+        contents,
+    )
+    return "\n".join(_preparse_cell(contents, numbers="wrapped", timing="expand", prompts="preserve").splitlines())
 
 
 preparse = _sage_entrypoint(_native_preparse, _translate_cell)

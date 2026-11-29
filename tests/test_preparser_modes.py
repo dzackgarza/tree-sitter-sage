@@ -441,3 +441,14 @@ def test_owned_product_modes_and_native_setting_share_session_state(restore_prod
     assert preparse("(x+1)y", numeric_literals=False) == "(x+1)*y"
     assert set_products("explicit") == "parenthesized"
     assert implicit_multiplication() == 0
+
+
+def test_preparse_file_preserves_star_import_index_across_load(tmp_path: Path) -> None:
+    loaded = tmp_path / "loaded.sage"
+    loaded.write_text("w = 2^3\n")
+    contents = f'from math import *\nS = {{pi: "ordinary subscript"}}\nload {loaded}\ny = S[pi]\nR.<x,z> = ZZ[x,z]\n'
+    namespace = dict(_NAMESPACE)
+    exec(preparse_file(contents), namespace)
+    assert namespace["y"] == "ordinary subscript"
+    assert namespace["w"] == 8
+    assert namespace["R"].gens() == (namespace["x"], namespace["z"])
