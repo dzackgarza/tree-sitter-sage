@@ -27,22 +27,21 @@ test-push:
 test-ci:
     @just -f ~/ai-review-ci/justfiles/sage.just -d . test-ci
 
-[doc("Put a Sage on a bare runner, for the QC workflow's setup_recipe hook.")]
+[doc("Run the scheduled whole-tree audit through the central implementation.")]
+ambient:
+    @just -f ~/ai-review-ci/justfiles/sage.just -d . ambient
+
+[doc("Install and verify the checkout's preparser inside the QC job's Sage image.")]
 ci-provision-sage:
     #!/usr/bin/env bash
     set -euo pipefail
-    docker create --name sage-dist sagemath/sagemath:10.10.beta0
-    sudo install -d -o "$(id -un)" -g "$(id -gn)" /home/sage
-    docker cp sage-dist:/home/sage/sage /home/sage/sage
-    docker rm sage-dist
-    sage_bin=/home/sage/sage/sage
-    "$sage_bin" -pip install --quiet pytest coverage
-    "$sage_bin" -pip install --quiet -e .
-    site_packages="$("$sage_bin" -python -c 'import site; print(site.getsitepackages()[0])')"
+    : "${SAGE_BIN:?The shared Sage job image must provide SAGE_BIN}"
+    sage_python="$("$SAGE_BIN" -c 'import sys; print(sys.executable)')"
+    "$sage_python" -c 'import sage.all; from sage.features.singular import Singular; Singular().require()'
+    uv pip install --python "$sage_python" --editable . pytest coverage
+    site_packages="$("$sage_python" -c 'import site; print(site.getsitepackages()[0])')"
     printf 'import sageparse.preparser\n' > "$site_packages/sageparse-preparser.pth"
-    echo "SAGE_BIN=$sage_bin" >> "${GITHUB_ENV:-/dev/stdout}"
-    "$sage_bin" -c "import sys; print('sage', sys.version)"
-    "$sage_bin" -python -c "import sage.repl.preparse, sageparse.preparser; assert sage.repl.preparse.preparse is sageparse.preparser.preparse, 'the preparser did not install'"
+    "$sage_python" -c 'from pathlib import Path; import sage.repl.preparse as upstream; import sageparse.preparser as installed; assert Path(installed.__file__).resolve().is_relative_to(Path.cwd()); assert upstream.preparse is installed.preparse; assert upstream.preparse_file is installed.preparse_file'
 
 [doc("Refresh the live consumers.")]
 refresh-local:

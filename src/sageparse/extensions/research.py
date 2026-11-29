@@ -41,7 +41,6 @@ from sageparse import (
 )
 
 
-
 def _and_chain(node: Node) -> list[Node]:
     """Flatten a left-associated ``and`` chain into its operands."""
     if node.type == "boolean_operator":
@@ -93,6 +92,13 @@ def _lower_builder(element: Node, context: Context) -> str | None:
 
     condition_text = " and ".join(lower_node(condition, context) for condition in conditions)
 
+    image = _lower_image_builder(operands, operators, condition_text, context)
+    if image is not None:
+        return image
+    return _lower_condition_builder(operands, operators, condition_text, context)
+
+
+def _lower_image_builder(operands: list[Node], operators: list[str], condition_text: str, context: Context) -> str | None:
     if len(operands) == 2 and operators == ["in"]:
         split = _top_bitwise_or(operands[0])
         if split is not None and split[1].type == "identifier":
@@ -106,6 +112,10 @@ def _lower_builder(element: Node, context: Context) -> str | None:
                 return domain if condition_text else f"Set({domain})"
             return f"ImageSet(lambda {variable_text}: {image_text}, {domain})"
 
+    return None
+
+
+def _lower_condition_builder(operands: list[Node], operators: list[str], condition_text: str, context: Context) -> str | None:
     if operands[0].type == "identifier" and operators[0] == "in":
         split = _top_bitwise_or(operands[1])
         if split is not None:
@@ -136,8 +146,6 @@ def _lower_set_comprehension(node: Node, context: Context) -> str:
     inner = splice(node, context)
     assert inner.startswith("{") and inner.endswith("}")
     return f"Set([{inner[1:-1]}])"
-
-
 
 
 def _subscript_names(node: Node, context: Context) -> list[str] | None:

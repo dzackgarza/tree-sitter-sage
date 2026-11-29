@@ -8,17 +8,22 @@ These pin the two real call shapes of the installed preparser:
   uses for ``.sage`` files (``time`` keyword active, no numeric wrapping).
 
 Plain-Python test file: source strings below pass only through the research
-``preparse`` under test. The session namespace contains heterogeneous Sage
-parents, elements, functions and modules, and is built explicitly from
-used names (including research.RUNTIME and the top-level sage package
-needed by lowered load directives), not from globals().
+``preparse`` under test.
+
+The executed cell namespace binds names to Sage parents, elements, functions
+and modules; the element type is therefore ``Any``. Its explicit contents
+include the dialect's ``research.RUNTIME`` bindings for generated Set,
+ImageSet and ConditionSet names, and the top-level sage package needed by
+lowered load directives.
 """
 
 import ast
 import contextlib
+import inspect
 import io
-import os
 import subprocess
+import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +44,7 @@ from sage.all import (
 )
 
 from sageparse import lower
-from sageparse.preparser import preparse, preparse_file, research
+from sageparse.preparser import _native_preparse, _native_preparse_file, preparse, preparse_file, research, set_products
 
 type SessionNamespace = dict[str, Any]
 
@@ -60,9 +65,9 @@ _NAMESPACE: SessionNamespace = {
 }
 
 
-def _execute(source: str, **preparse_kwargs: bool) -> SessionNamespace:
+def _execute(python: str) -> SessionNamespace:
     namespace = dict(_NAMESPACE)
-    exec(preparse(source, **preparse_kwargs), namespace)
+    exec(python, namespace)
     return namespace
 
 
@@ -77,25 +82,27 @@ def test_do_time_executes_statement_and_reports_timings() -> None:
 
 
 def test_do_time_without_time_keyword_is_plain_execution() -> None:
-    namespace = _execute("r = 2 + 3", do_time=True)
+    namespace = _execute(preparse("r = 2 + 3", do_time=True))
 
     assert namespace["r"] == 5 and namespace["r"].parent() == ZZ
 
 
 def test_numeric_literals_disabled_yields_python_ints_but_keeps_caret() -> None:
-    namespace = _execute("r = 2^3 + 1", numeric_literals=False)
+    python = preparse("r = 2^3 + 1", numeric_literals=False)
+    assert ast.dump(ast.parse(python)) == ast.dump(ast.parse("r = 2**3 + 1"))
+    namespace = _execute(python)
 
-    assert namespace["r"] == 9 and type(namespace["r"]) is int
+    assert namespace["r"] == 9
 
 
 def test_ignore_prompts_strips_sage_prompt() -> None:
-    namespace = _execute("sage: r = 2 + 2", ignore_prompts=True)
+    namespace = _execute(preparse("sage: r = 2 + 2", ignore_prompts=True))
 
     assert namespace["r"] == 4 and namespace["r"].parent() == ZZ
 
 
 def test_ignore_prompts_strips_doctest_prompt() -> None:
-    namespace = _execute(">>> r = 3 + 2", ignore_prompts=True)
+    namespace = _execute(preparse(">>> r = 3 + 2", ignore_prompts=True))
 
     assert namespace["r"] == 5
 
@@ -117,8 +124,8 @@ def test_empty_and_comment_only_cells_pass_through() -> None:
 
 
 def test_sequential_cells_are_independent() -> None:
-    first = _execute("s = 'first'; r = 2^2")
-    second = _execute("t = 'second'; r = 3^2")
+    first = _execute(preparse("s = 'first'; r = 2^2"))
+    second = _execute(preparse("t = 'second'; r = 3^2"))
 
     assert first["r"] == 4 and first["s"] == "first"
     assert second["r"] == 9 and second["t"] == "second"
@@ -255,11 +262,7 @@ def test_source_map_distinguishes_generated_from_verbatim_text() -> None:
 
 
 def test_lint_sensitive_constructs_lower_to_ordinary_python() -> None:
-    r"""The construct list sage-lsp monkey-patches into pycodestyle
-    (E201/E202/E225/E227/E231 suppressions around `R.<...>` and `^^`).
-    Lowering removes the need for any of that: the output is ordinary
-    Python that the stock toolchain parses.
-    """
+    """Lower constructs formerly requiring Sage LSP's pycodestyle suppressions to ordinary Python."""
     for source in (
         "R.<x, y> = QQ[]",
         "R.< x , y > = QQ[]",
@@ -270,8 +273,7 @@ def test_lint_sensitive_constructs_lower_to_ordinary_python() -> None:
 
 
 def test_sage_34678_match_case_repro_executes() -> None:
-    r"""Upstream: patterns became Integer(1) calls, a TypeError at runtime.
-    """
+    """Upstream patterns became Integer(1) calls, a TypeError at runtime."""
     namespace = dict(_NAMESPACE)
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
@@ -283,9 +285,7 @@ def test_sage_34678_match_case_repro_executes() -> None:
 
 
 def test_sage_19088_multiline_generator_with_trailing_statement() -> None:
-    r"""Upstream: the regex generator rewrite broke on multiline
-    constructors followed by `; A` (and carets inside string args).
-    """
+    """The upstream regex rewrite broke multiline constructors with trailing statements."""
     namespace = dict(_NAMESPACE)
     exec(
         preparse("A.<n> = PolynomialRing(QQ,\n                       sparse=False); B = 'n^2 * log(n)^QQ'\n"),
@@ -296,9 +296,7 @@ def test_sage_19088_multiline_generator_with_trailing_statement() -> None:
 
 
 def test_sage_33942_multiline_fstring_literal_lines_untouched() -> None:
-    r"""Upstream: literal lines inside multiline f-strings were rewritten
-    (a bare `2` became `_sage_const_2` / `Integer(2)`).
-    """
+    """The upstream preparser rewrote literal lines inside multiline f-strings."""
     namespace = dict(_NAMESPACE)
     exec(
         preparse('value = f"""\na: {1:0.2f}\na: 2\na: 3\n"""'),
@@ -329,12 +327,7 @@ def test_version_literal_feature_executes() -> None:
 
 
 def test_generator_ellipsis_expands_at_preparse() -> None:
-    r"""The preparser owns the string manipulation: the endpoints
-    determine the range textually, so downstream code sees only real
-    names and stays focused on the mathematics.  (The compiler once
-    silently dropped the slot; stock Sage leaves a literal 'Ellipsis'
-    for constructors to interpret.)
-    """
+    """Expand endpoints textually; never drop a slot or leave an Ellipsis for constructors."""
     a_names = ", ".join(f"'a{i}'" for i in range(1, 9))
     a_targets = ", ".join(f"a{i}" for i in range(1, 9))
     assert preparse("L.<a1,...,a8> = IntegralLattice('E8')") == (f"L = IntegralLattice('E8', names=({a_names},)); ({a_targets},) = L._first_ngens(8)")
@@ -356,12 +349,11 @@ def test_unbalanced_bracket_surfaces_as_syntax_error() -> None:
 
 
 def test_sage_cli_preparse_is_the_research_preparser(tmp_path: Path) -> None:
-    r"""``sage --preparse`` compiles with this preparser, not Sage's own.
+    r"""``sage-preparse`` compiles with this preparser, not Sage's own.
 
-    ``src/sitecustomize.py`` installs it into every process that can import
-    the package, and a Sage process can, so the CLI, the QC gates -- which
-    shell out to ``$SAGE_BIN --preparse`` -- and any editor tooling all lower
-    the same source the same way.
+    The installed preparser is activated by the Sage environment's .pth
+    file. The standalone file preparser used by QC must lower the same
+    source as the interactive preparser.
 
     Nothing else would notice if that stopped holding: every ``.sage`` file
     would still preparse, into a different language.  The two witnesses below
@@ -374,7 +366,7 @@ def test_sage_cli_preparse_is_the_research_preparser(tmp_path: Path) -> None:
     source.write_text("def classify(x):\n    match x:\n        case -1:\n            return -1\n        case _:\n            return x\nS = {1, 2}\n")
 
     subprocess.run(
-        [os.environ.get("SAGE_BIN", "sage"), "--preparse", source.name],
+        [str(Path(sys.executable).with_name("sage-preparse")), source.name],
         cwd=tmp_path,
         check=True,
         capture_output=True,
@@ -386,14 +378,75 @@ def test_sage_cli_preparse_is_the_research_preparser(tmp_path: Path) -> None:
     ast.parse(generated)
 
 
+def test_installed_preparser_uses_the_real_sage_calling_convention() -> None:
+    from sage.repl import preparse as installed
+
+    assert inspect.signature(installed.preparse) == inspect.signature(_native_preparse)
+    assert inspect.signature(installed.preparse_file) == inspect.signature(_native_preparse_file)
+    assert installed.preparse is preparse
+    assert installed.preparse_file is preparse_file
+    assert ast.dump(ast.parse(installed.preparse("sage: 2^3", False, False, True, False))) == ast.dump(ast.parse("2**3"))
+    assert installed.preparse(line="2^3", numeric_literals=False) == "2**3"
+    assert _execute(installed.preparse_file("r = 2^3", {}, False))["r"] == 8
+    with pytest.raises(TypeError):
+        installed.preparse("2", unknown_mode=True)
+    with pytest.raises(TypeError):
+        installed.preparse_file("2", {}, False, False)
+
+
+@pytest.fixture
+def restore_product_level() -> Iterator[Callable[..., int | None]]:
+    from sage.repl import preparse as installed
+
+    previous = installed.implicit_multiplication()
+    yield installed.implicit_multiplication
+    installed.implicit_multiplication(previous)
+
+
+@pytest.mark.parametrize(
+    "level, source",
+    [(1, "2x"), (1, "2.5x"), (2, "(x+1)y"), (3, "x y"), (5, "(x+1)y"), (10, "f(a)(b)")],
+)
+def test_native_implicit_multiplication_levels(restore_product_level: Callable[..., int | None], level: int, source: str) -> None:
+    from builtins import implicit_multiplication as builtin_implicit_multiplication
+
+    from sage.repl.preparse import implicit_mul
+
+    implicit_multiplication = restore_product_level
+
+    assert builtin_implicit_multiplication is implicit_multiplication
+    implicit_multiplication(level)
+    assert implicit_multiplication() == level
+    expected = implicit_mul(source, level=level)
+    actual = preparse(source, numeric_literals=False)
+    assert ast.dump(ast.parse(actual)) == ast.dump(ast.parse(expected))
+
+
+def test_owned_product_modes_and_native_setting_share_session_state(restore_product_level: Callable[..., int | None]) -> None:
+    implicit_multiplication = restore_product_level
+
+    implicit_multiplication(False)
+    assert implicit_multiplication() == 0
+    assert preparse("2x", numeric_literals=False) == "2x"
+    implicit_multiplication(True)
+    assert implicit_multiplication() == 5
+    assert preparse("2x", numeric_literals=False) == "2*x"
+    assert set_products("numeric") == "implicit"
+    assert implicit_multiplication() == 1
+    assert preparse("x y", numeric_literals=False) == "x y"
+    assert preparse("(x+1)y", numeric_literals=False) == "(x+1)y"
+    assert set_products("parenthesized") == "numeric"
+    assert implicit_multiplication() == 2
+    assert preparse("x y", numeric_literals=False) == "x y"
+    assert preparse("(x+1)y", numeric_literals=False) == "(x+1)*y"
+    assert set_products("explicit") == "parenthesized"
+    assert implicit_multiplication() == 0
+
+
 def test_preparse_file_preserves_star_import_index_across_load(tmp_path: Path) -> None:
     loaded = tmp_path / "loaded.sage"
     loaded.write_text("w = 2^3\n")
-    contents = (
-        'from math import *\nS = {pi: "ordinary subscript"}\n'
-        f"load {loaded}\n"
-        "y = S[pi]\nR.<x,z> = ZZ[x,z]\n"
-    )
+    contents = f'from math import *\nS = {{pi: "ordinary subscript"}}\nload {loaded}\ny = S[pi]\nR.<x,z> = ZZ[x,z]\n'
     namespace = dict(_NAMESPACE)
     exec(preparse_file(contents), namespace)
     assert namespace["y"] == "ordinary subscript"

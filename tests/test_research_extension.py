@@ -154,10 +154,7 @@ def test_star_import_does_not_change_explicit_generator_declarations() -> None:
 
 def test_only_wildcard_imports_disable_implicit_generator_declarations() -> None:
     source = 'from math import pi\n# from exports import *\ns = "from exports import *"\nR = ZZ[x,y]\n'
-    assert _research(source) == (
-        'from math import pi\n# from exports import *\ns = "from exports import *"\n'
-        "R = ZZ['x, y']; (x, y,) = R._first_ngens(2)\n"
-    )
+    assert _research(source) == ("from math import pi\n# from exports import *\ns = \"from exports import *\"\nR = ZZ['x, y']; (x, y,) = R._first_ngens(2)\n")
 
 
 def test_star_import_preserves_executed_index_and_binding() -> None:
@@ -171,18 +168,8 @@ def test_star_import_preserves_executed_index_and_binding() -> None:
 
 
 def test_star_import_can_export_names_only_at_execution_time(tmp_path: Path) -> None:
-    (tmp_path / "exports.py").write_text(
-        "__all__ = []\n"
-        "def publish():\n"
-        "    global z\n"
-        "    z = 'key'\n"
-        "    __all__.append('z')\n"
-    )
-    source = (
-        "import exports\nexports.publish()\nfrom exports import *\n"
-        "S = {'key': 'value'}\ny = S[z]\n"
-        "assert y == 'value' and z == 'key'\n"
-    )
+    (tmp_path / "exports.py").write_text("__all__ = []\ndef publish():\n    global z\n    z = 'key'\n    __all__.append('z')\n")
+    source = "import exports\nexports.publish()\nfrom exports import *\nS = {'key': 'value'}\ny = S[z]\nassert y == 'value' and z == 'key'\n"
     subprocess.run([sys.executable, "-c", _research(source)], cwd=tmp_path, check=True)
 
 
