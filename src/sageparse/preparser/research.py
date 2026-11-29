@@ -18,7 +18,7 @@ from sage.sets.image_set import ImageSet
 from sage.sets.set import Set
 
 from sageparse.extensions.research import EXTENSION, RUNTIME_NAMES
-from sageparse.preparser import implicit_multiplication, register_extension
+from sageparse.preparser import register_extension, set_products
 
 RUNTIME: dict[str, object] = {"Set": Set, "ImageSet": ImageSet, "ConditionSet": ConditionSet}
 IMPORTS: dict[str, str] = {
@@ -29,4 +29,4 @@ IMPORTS: dict[str, str] = {
 assert set(RUNTIME) == set(RUNTIME_NAMES) == set(IMPORTS), "the dialect emits a name this module does not supply"
 
 register_extension(EXTENSION, RUNTIME, IMPORTS)
-implicit_multiplication(True)
+set_products("implicit")

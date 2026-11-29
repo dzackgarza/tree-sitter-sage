@@ -7,7 +7,7 @@ from sageparse.extensions.research import EXTENSION
 
 
 @pytest.mark.parametrize("numbers", ["wrapped", "raw"])
-@pytest.mark.parametrize("products", ["implicit", "explicit"])
+@pytest.mark.parametrize("products", ["implicit", "explicit", "numeric", "parenthesized", "adjacent"])
 @pytest.mark.parametrize(
     "source",
     [

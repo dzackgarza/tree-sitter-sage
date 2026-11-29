@@ -1,4 +1,4 @@
-"""Compiler results and bidirectional source-position mappings."""
+"""Bidirectional source positions for lowered Sage code."""
 
 from __future__ import annotations
 
@@ -8,14 +8,10 @@ from typing import Literal
 
 from tree_sitter import Tree
 
-# Number-literal handling: "wrapped" emits Integer()/RealNumber() calls,
-# "raw" leaves numeric literals as CPython sees them.
 Numbers = Literal["wrapped", "raw"]
 
-# Implicit multiplication: "implicit" reads `2x` as a product, "explicit"
-# leaves the juxtaposition alone so CPython rejects it as the syntax
-# error it is under Sage's default.
-Products = Literal["implicit", "explicit"]
+Products = Literal["implicit", "explicit", "numeric", "parenthesized", "adjacent"]
+
 
 @dataclass(frozen=True)
 class Segment:

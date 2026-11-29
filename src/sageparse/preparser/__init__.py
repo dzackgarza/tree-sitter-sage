@@ -23,13 +23,16 @@ from __future__ import annotations
 
 import builtins
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import wraps
+from inspect import BoundArguments, signature
+from typing import Literal
 
 from sage.repl import interpreter as sage_interpreter
 from sage.repl import preparse as sage_preparse
 from sage.repl.load import load_wrap
 
-from sageparse import LoweringRule, Products, lower_python
+from sageparse import LoweringRule, Numbers, Products, lower_python
 from sageparse.runtime import IMPORTS as _CORE_IMPORTS
 from sageparse.runtime import NAMESPACE as _CORE_NAMESPACE
 
@@ -39,10 +42,6 @@ _native_preparse_file = sage_preparse.preparse_file
 _TIME_STATEMENT = re.compile(r"^(\s*)time +(\S[^\n]*)$", re.MULTILINE)
 _LOAD_ATTACH = re.compile(r"^(\s*)(load|attach) ([^(].*)$", re.MULTILINE)
 
-
-# ---------------------------------------------------------------------------
-# Dialect extensions
-# ---------------------------------------------------------------------------
 
 _extensions: list[Mapping[str, LoweringRule]] = []
 _runtime: dict[str, object] = dict(_CORE_NAMESPACE)
@@ -88,29 +87,28 @@ def runtime_names() -> tuple[str, ...]:
     return tuple(_runtime)
 
 
-# ---------------------------------------------------------------------------
-# Implicit multiplication, as a session setting
-# ---------------------------------------------------------------------------
-
-_products: Products = "explicit"
+implicit_multiplication = sage_preparse.implicit_multiplication
 
 
-def implicit_multiplication(enable: bool = True) -> bool:
-    r"""Turn implicit multiplication on or off, and report the state.
+def _product_mode() -> Products:
+    level = implicit_multiplication()
+    if level >= 10:
+        return "adjacent"
+    if level >= 3:
+        return "implicit"
+    if level >= 2:
+        return "parenthesized"
+    if level >= 1:
+        return "numeric"
+    return "explicit"
 
-    Sage's own default is off, so this replacement starts there: with it
-    off, ``2x`` reaches CPython unchanged and fails as the syntax error
-    it is, at the author's own position.
-    """
-    global _products
-    previous = _products == "implicit"
-    _products = "implicit" if enable else "explicit"
+
+def set_products(products: Products) -> Products:
+    """Select a compiler strategy, returning the previously selected strategy."""
+    levels: dict[Products, int] = {"explicit": 0, "numeric": 1, "parenthesized": 2, "implicit": 5, "adjacent": 10}
+    previous = _product_mode()
+    implicit_multiplication(levels[products])
     return previous
-
-
-# ---------------------------------------------------------------------------
-# Line protocols around the compiler
-# ---------------------------------------------------------------------------
 
 
 def _strip_prompts(line: str) -> str:
@@ -131,60 +129,69 @@ def _wrap_time_statements(source: str) -> str:
     )
 
 
-def preparse(
-    line: str,
-    reset: bool = True,
-    do_time: bool = False,
-    ignore_prompts: bool = False,
-    numeric_literals: bool = True,
-) -> str:
-    r"""Transform one cell of Sage source into ordinary Python source.
+def _sage_entrypoint[**P](native: Callable[P, str], translate: Callable[[BoundArguments], str]) -> Callable[P, str]:
+    """Bind the actual installed Sage ABI before translating its modes.
 
-    The signature matches ``sage.repl.preparse.preparse``; ``reset`` is
-    accepted for compatibility but unused — every call transforms a
-    whole, lexically complete cell.
+    The external function owns its argument names, positional/keyword
+    calling convention and defaults. Do not maintain a second signature
+    or pass its boolean modes through to the compiler.
     """
-    del reset
+    native_signature = signature(native)
+
+    @wraps(native, assigned=("__name__", "__qualname__"), updated=())
+    def replacement(*args: P.args, **kwargs: P.kwargs) -> str:
+        bound = native_signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        return translate(bound)
+
+    replacement.__doc__ = translate.__doc__
+    return replacement
+
+
+def _preparse_cell(line: str, *, numbers: Numbers, timing: Literal["expand", "preserve"], prompts: Literal["strip", "preserve"]) -> str:
     if line.lstrip().startswith("..."):
         cut = line.find("...") + 3
-        return line[:cut] + preparse(line[cut:], do_time=do_time, ignore_prompts=ignore_prompts, numeric_literals=numeric_literals)
-    if ignore_prompts:
+        return line[:cut] + _preparse_cell(line[cut:], numbers=numbers, timing=timing, prompts=prompts)
+    if prompts == "strip":
         line = _strip_prompts(line)
-    if do_time:
+    if timing == "expand":
         line = _wrap_time_statements(line)
-    return lower_python(
+    return lower_python(line, numbers=numbers, products=_product_mode(), extensions=tuple(_extensions))
+
+
+def _translate_cell(bound: BoundArguments) -> str:
+    """Transform a complete Sage cell. The upstream reset flag is accepted but not needed."""
+    arguments = bound.arguments
+    line = arguments["line"]
+    assert isinstance(line, str), "preparse expects a string"
+    return _preparse_cell(
         line,
-        numbers="wrapped" if numeric_literals else "raw",
-        products=_products,
-        extensions=tuple(_extensions),
+        numbers="wrapped" if arguments["numeric_literals"] else "raw",
+        timing="expand" if arguments["do_time"] else "preserve",
+        prompts="strip" if arguments["ignore_prompts"] else "preserve",
     )
 
 
-def preparse_file(contents: str, globals: dict | None = None, numeric_literals: bool = True) -> str:
-    r"""Preparse the contents of a ``.sage`` file.
+def _translate_file(bound: BoundArguments) -> str:
+    """Preparse a Sage file with timing and load/attach protocols.
 
-    The signature matches ``sage.repl.preparse.preparse_file``.  Bare
-    ``load``/``attach`` directives are wrapped exactly as Sage wraps
-    them, and the ``time`` keyword is active.  ``globals`` and
-    ``numeric_literals`` are accepted for the contract and unused: they
-    served Sage's ``_sage_const_`` hoisting, which inline wrapping
-    replaces without a change in meaning.
+    The native globals and numeric_literals arguments are accepted as
+    before; inline wrapping replaces the native constant hoisting.
     """
-    del globals, numeric_literals
+    contents = bound.arguments["contents"]
     assert isinstance(contents, str), "preparse_file expects a string"
     lines: list[str] = []
     start = 0
     for directive in _LOAD_ATTACH.finditer(contents):
-        lines += preparse(contents[start : directive.start()], do_time=True).splitlines()
+        lines += _preparse_cell(contents[start : directive.start()], numbers="wrapped", timing="expand", prompts="preserve").splitlines()
         lines.append(directive.group(1) + load_wrap(directive.group(3), directive.group(2) == "attach"))
         start = directive.end()
-    lines += preparse(contents[start:], do_time=True).splitlines()
+    lines += _preparse_cell(contents[start:], numbers="wrapped", timing="expand", prompts="preserve").splitlines()
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Installation
-# ---------------------------------------------------------------------------
+preparse = _sage_entrypoint(_native_preparse, _translate_cell)
+preparse_file = _sage_entrypoint(_native_preparse_file, _translate_file)
 
 
 def install() -> None:
@@ -193,8 +200,10 @@ def install() -> None:
     Idempotent, and refuses to install over a third party: a session
     that already routes preparsing somewhere else is a state this module
     cannot restore, so it says so rather than overwriting it.
+    The legacy bare name is registered in Python's module namespace with
+    the native Sage callable.
     """
-    builtins.__dict__["implicit_multiplication"] = implicit_multiplication
+    vars(builtins)["implicit_multiplication"] = implicit_multiplication
     if sage_preparse.preparse is preparse and sage_interpreter.preparse is preparse and sage_preparse.preparse_file is preparse_file:
         return
     if not (sage_preparse.preparse is _native_preparse and sage_interpreter.preparse is _native_preparse and sage_preparse.preparse_file is _native_preparse_file):
