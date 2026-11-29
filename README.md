@@ -54,7 +54,7 @@ import sageparse.preparser            # the Sage dialect
 import sageparse.preparser.research   # the same, plus research notation
 ```
 
-Importing installs `preparse`, `preparse_file`, and the `time`, `sage:`/`>>>`, `...`, and `load`/`attach` line protocols over `sage.repl.preparse` and `sage.repl.interpreter`.  `implicit_multiplication()` is a session setting, off by default as in Sage; with it off a juxtaposition reaches CPython as the author wrote it and fails there.
+Importing installs `preparse`, `preparse_file`, and the `time`, `sage:`/`>>>`, `...`, and `load`/`attach` line protocols over `sage.repl.preparse` and `sage.repl.interpreter`.  `implicit_multiplication(level=None)` uses Sage’s native session setting: query the level with no argument, set it with an integer or Sage’s `True`/`False` convention. The compiler maps levels to explicit, numeric, parenthesized, implicit, or adjacent-parentheses strategies. For owned callers, `sageparse.preparser.set_products("implicit")` selects the named strategy and returns the previous strategy. With multiplication off, a juxtaposition reaches CPython as the author wrote it and fails there.
 
 Non-standard notation is optional and modular.
 Each extension is one rule table under `sageparse.extensions`, plus the module under `sageparse.preparser` that registers it into a live session.
@@ -97,3 +97,16 @@ Neither frontend gets `sage.all`. A script may reasonably want every Sage name i
 
 Three layers, three dependencies: the grammar recognizes, `sageparse` lowers with no Sage import at all, and `sageparse.preparser` is the only part that touches a Sage session.
 Editors and language servers use the middle layer without a Sage installation.
+
+
+### Grammar maintenance
+
+The Python grammar is derived from Max Brunsfeld’s MIT-licensed Tree-sitter grammar (see `LICENSE`); its reference specifications are the [Python 2](https://docs.python.org/2/reference/grammar.html) and [Python 3](https://docs.python.org/3/reference/grammar.html) grammars. The entrypoint composes `grammar/statements.js`, `grammar/patterns.js`, and `grammar/expressions.js` in rule order. `grammar/common.js` owns precedence and separator combinators. Lambda precedence resolves the ambiguity between a lambda colon and a typed parameter; a lambda cannot have typed parameters.
+
+`SAGE_FEATURES` is evaluated at generation time: unset or `all` selects all features, `core` selects none, and a comma-separated list selects named features. Each feature is developed and corpus-tested independently. Postfix factorial must be adjacent to its argument, binds like a call, and cannot consume `!=` or a string conversion. Implicit multiplication binds like `*`, accepts name-headed right operands, excludes keyword identifiers and string juxtaposition, and never crosses a line. Keep its left alternatives in sync with `primary_expression`. The parse tree may group `2^n x0` as `2^(n x0)`; textual lowering gives Python `(2**n)*x0`. Numeric syntax valid in Python but interpreted differently by Sage is handled by the compiler rather than the grammar. Raw suffixes require `r`, `R`, `l`, or `L`; a bare `j` is Python imaginary syntax. Generator access, binding, and ellipsis ranges have explicit grammar rules, including empty-bracket constructors in generator declarations.
+
+The external scanner is invoked for comments even when no external token is expected, so it can return dedents during recovery. It validates closing brackets to avoid spurious dedents. Float tokens require lookahead for `1..5`, `1.sqrt()`, and `2.5r`. The scanner emits a zero-width juxtaposition token only when no newline separates operands and a name character follows. Reserved keywords follow [Python lexical analysis](https://docs.python.org/3/reference/lexical_analysis.html#keywords).
+
+The compiler leaves disallowed juxtaposition verbatim, so Python diagnoses the author’s syntax instead of generated `Integer(2)x`. Empty generator spans are rejected at declaration time because they would produce an invalid empty assignment; an empty innermost bracket in `S.<q> = QQ[[]]` receives the names. Named comment extras must not be spliced into single-line rewrites. Braced ellipsis requires its own lowering (ordinary child splicing would leave invalid Python). Dialect extensions may replace that lowering wholesale. The public lowering table maps node types to functions returning replacement text or `None`; runtime names emitted by core lowerings must be considered defined by resolution-based tools.
+
+Parser CI pins Tree-sitter 0.26.9 to match the committed generated output. Python bindings are tested on 3.14. Swift binding tests are currently disabled due to the macOS runner’s Xcode 26.6 standard-library module-map failure. The excluded CPython examples exercise PEP 810 lazy imports and unary-plus patterns not yet supported by this grammar (see PR #15).

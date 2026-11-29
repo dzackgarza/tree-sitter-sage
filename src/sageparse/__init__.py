@@ -36,16 +36,13 @@ from typing import Literal
 
 import tree_sitter_sage
 
+from sageparse.source_map import Segment as Segment
+from sageparse.source_map import SourceMap as SourceMap
 from tree_sitter import Language, Node, Parser, Tree
 
-# Number-literal handling: "wrapped" emits Integer()/RealNumber() calls,
-# "raw" leaves numeric literals as CPython sees them.
 Numbers = Literal["wrapped", "raw"]
 
-# Implicit multiplication: "implicit" reads `2x` as a product, "explicit"
-# leaves the juxtaposition alone so CPython rejects it as the syntax
-# error it is under Sage's default.
-Products = Literal["implicit", "explicit"]
+Products = Literal["implicit", "explicit", "numeric", "parenthesized", "adjacent"]
 
 _LANGUAGE = Language(tree_sitter_sage.language())
 _PARSER = Parser(_LANGUAGE)
@@ -177,103 +174,6 @@ def _segments(node: Node, context: _Context) -> list[Segment]:
 
 
 @dataclass(frozen=True)
-class Segment:
-    """One span of generated Python and the original span it came from.
-
-    ``exact`` segments are verbatim copies, so positions map one-to-one;
-    rebuilt segments map every inner position to the start of the
-    originating construct.
-    """
-
-    text: str
-    original_start: int
-    original_end: int
-    exact: bool
-
-
-@dataclass(frozen=True)
-class SourceMap:
-    """Maps positions in generated Python back to the Sage source."""
-
-    original: str
-    python: str
-    segments: tuple[Segment, ...]
-
-    def original_offset(self, generated_offset: int) -> int:
-        cursor = 0
-        for segment in self.segments:
-            end = cursor + len(segment.text.encode("utf-8"))
-            if generated_offset < end or segment is self.segments[-1]:
-                if segment.exact:
-                    return segment.original_start + max(0, min(generated_offset, end) - cursor)
-                return segment.original_start
-            cursor = end
-        return len(self.original.encode("utf-8"))
-
-    def exact_at_generated(self, line: int, column: int) -> bool:
-        """Whether a 1-based generated position lies in verbatim source.
-
-        Diagnostics about generated (non-exact) text describe the
-        compiler's output, not the author's input; style checkers should
-        drop them.
-        """
-        generated = self.python.encode("utf-8")
-        line_starts = [0]
-        for index, byte in enumerate(generated):
-            if byte == 0x0A:
-                line_starts.append(index + 1)
-        offset = line_starts[min(line - 1, len(line_starts) - 1)] + column
-        cursor = 0
-        for segment in self.segments:
-            end = cursor + len(segment.text.encode("utf-8"))
-            if offset < end or segment is self.segments[-1]:
-                return segment.exact
-            cursor = end
-        return True
-
-    def generated_offset(self, original_offset: int) -> int:
-        generated_cursor = 0
-        for segment in self.segments:
-            width = len(segment.text.encode("utf-8"))
-            if original_offset < segment.original_end or segment is self.segments[-1]:
-                if segment.exact:
-                    inner = max(0, original_offset - segment.original_start)
-                    return generated_cursor + min(inner, width)
-                return generated_cursor
-            generated_cursor += width
-        return len(self.python.encode("utf-8"))
-
-    def generated_position(self, line: int, column: int) -> tuple[int, int]:
-        """Translate a 1-based original (line, column) to the generated Python."""
-        original = self.original.encode("utf-8")
-        line_starts = [0]
-        for index, byte in enumerate(original):
-            if byte == 0x0A:
-                line_starts.append(index + 1)
-        offset = line_starts[min(line - 1, len(line_starts) - 1)] + column
-        generated_offset = self.generated_offset(offset)
-        prefix = self.python.encode("utf-8")[:generated_offset]
-        generated_line = prefix.count(b"\n") + 1
-        last_newline = prefix.rfind(b"\n")
-        return generated_line, generated_offset - (last_newline + 1)
-
-    def original_position(self, line: int, column: int) -> tuple[int, int]:
-        """Translate a 1-based generated (line, column) to the original."""
-        generated = self.python.encode("utf-8")
-        line_starts = [0]
-        for index, byte in enumerate(generated):
-            if byte == 0x0A:
-                line_starts.append(index + 1)
-        offset = line_starts[min(line - 1, len(line_starts) - 1)] + column
-        original_offset = self.original_offset(offset)
-        prefix = self.original.encode("utf-8")[:original_offset]
-        original_line = prefix.count(b"\n") + 1
-        last_newline = prefix.rfind(b"\n")
-        original_column = original_offset - (last_newline + 1)
-        return original_line, original_column
-
-
-@dataclass(frozen=True)
 class LoweredSource:
     """The compiler's output: ordinary Python plus its source map.
 
@@ -318,11 +218,6 @@ def _gap(left: Node, right: Node, context: _Context) -> str:
     return context.source[left.end_byte : right.start_byte].decode("utf-8")
 
 
-# ---------------------------------------------------------------------------
-# Numeric literals
-# ---------------------------------------------------------------------------
-
-
 def _integer_stem(text: str) -> str:
     stripped = text.lstrip("0")
     return stripped if stripped else "0"
@@ -360,10 +255,6 @@ def _lower_raw_literal(node: Node, context: _Context) -> str:
         return base + "J"
     return base
 
-
-# ---------------------------------------------------------------------------
-# Operators
-# ---------------------------------------------------------------------------
 
 _CARET_OPERATORS = {"^": "**", "^^": "^", "^=": "**=", "^^=": "^="}
 
@@ -404,21 +295,30 @@ def _lower_version_literal(node: Node, context: _Context) -> str:
 
 
 def _lower_implicit_product(node: Node, context: _Context) -> str:
-    # With implicit multiplication off, the juxtaposition is not a
-    # product: it is a syntax error, and the author's own text is what
-    # CPython should see and report.  Lowering the operands instead would
-    # hand CPython `Integer(2)x` and blame a construct nobody wrote.
     if context.products == "explicit":
         return context.text(node)
     left = node.child_by_field_name("left")
     right = node.child_by_field_name("right")
     assert left is not None and right is not None
+    if context.products in {"numeric", "parenthesized"}:
+        tail = left.descendant_for_byte_range(left.end_byte - 1, left.end_byte)
+        numeric = tail is not None and tail.type in {"integer", "float", "sage_generator_index"}
+        parenthesized = context.products == "parenthesized" and context.text(left).endswith(")")
+        if not (numeric or parenthesized):
+            return context.text(node)
     return _lower(left, context) + "*" + _gap(left, right, context) + _lower(right, context)
 
 
-# ---------------------------------------------------------------------------
-# Generators and symbolic functions
-# ---------------------------------------------------------------------------
+def _lower_adjacent_call(node: Node, context: _Context) -> str | None:
+    """At Sage level 10, adjacent closing and opening parentheses multiply."""
+    if context.products != "adjacent":
+        return None
+    function = node.child_by_field_name("function")
+    arguments = node.child_by_field_name("arguments")
+    assert function is not None and arguments is not None
+    if context.text(function).endswith(")") and context.text(arguments).startswith("("):
+        return _lower(function, context) + "*" + _gap(function, arguments, context) + _lower(arguments, context)
+    return None
 
 
 _INDEXED_NAME = re.compile(r"([A-Za-z_]+)(\d+)([A-Za-z_]*)")
@@ -443,6 +343,24 @@ def _span(start: int, then: int | None, stop: int) -> range:
     """
     step = then - start if then is not None else 1
     return range(start, stop + (1 if step > 0 else -1), step)
+
+
+def _indexed_generator_span(left: re.Match[str], right: re.Match[str], previous: str | None, before: str, after: str) -> tuple[list[str], bool]:
+    stem, suffix = left.group(1), left.group(3)
+    assert stem == right.group(1) and suffix == right.group(3), f"'...' between different stems: {before} and {after}"
+    prior = _INDEXED_NAME.fullmatch(previous) if previous else None
+    first = int(left.group(2))
+    last = int(right.group(2))
+    if prior is not None and prior.group(1) == stem and prior.group(3) == suffix:
+        return [f"{stem}{k}{suffix}" for k in _span(int(prior.group(2)), first, last)], True
+    return [f"{stem}{k}{suffix}" for k in _span(first, None, last)], False
+
+
+def _letter_generator_span(before: str, after: str, previous: str | None) -> tuple[list[str], bool]:
+    assert len(before) == 1 and len(after) == 1, f"'...' needs indexed or single-letter endpoints: {before}, {after}"
+    if previous is not None and len(previous) == 1:
+        return [chr(c) for c in _span(ord(previous), ord(before), ord(after))], True
+    return [chr(c) for c in _span(ord(before), None, ord(after))], False
 
 
 def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
@@ -477,23 +395,9 @@ def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
         left = _INDEXED_NAME.fullmatch(before)
         right = _INDEXED_NAME.fullmatch(after)
         if left and right:
-            assert left.group(1) == right.group(1) and left.group(3) == right.group(3), f"'...' between different stems: {before} and {after}"
-            stem, suffix = left.group(1), left.group(3)
-            prior = _INDEXED_NAME.fullmatch(previous) if previous else None
-            steps_from = prior is not None and prior.group(1) == stem and prior.group(3) == suffix
-            start = int(prior.group(2)) if steps_from and prior else int(left.group(2))
-            then = int(left.group(2)) if steps_from else None
-            names = [f"{stem}{k}{suffix}" for k in _span(start, then, int(right.group(2)))]
+            names, steps_from = _indexed_generator_span(left, right, previous, before, after)
         else:
-            assert len(before) == 1 and len(after) == 1, f"'...' needs indexed or single-letter endpoints: {before}, {after}"
-            steps_from = previous is not None and len(previous) == 1
-            start = ord(previous) if steps_from and previous else ord(before)
-            then = ord(before) if steps_from else None
-            names = [chr(c) for c in _span(start, then, ord(after))]
-        # An empty span is a legal list of numbers but not a legal
-        # declaration: `L.<a8, ..., a1>` would emit `(,) = L._first_ngens(0)`,
-        # which is a SyntaxError.  The span semantics stay Sage's; naming
-        # nothing is refused here, where the names become a declaration.
+            names, steps_from = _letter_generator_span(before, after, previous)
         assert names, f"'...' span names no generator: {before}, ..., {after}"
         if steps_from:
             expanded.pop()
@@ -532,7 +436,6 @@ def _lower_constructor(right: Node, generators: list[str], context: _Context) ->
         assert lowered.endswith(")")
         return f"{lowered[:-1]}{comma}names={names})"
     if right.type == "subscript":
-        # `S.<q> = QQ[[]]`: fill an empty innermost bracket with the names.
         subscript = right.child_by_field_name("subscript")
         if subscript is not None and subscript.type == "list" and not any(child.is_named for child in subscript.children):
             value = right.child_by_field_name("value")
@@ -556,11 +459,6 @@ def _lower_generator_access(node: Node, context: _Context) -> str:
     assert target is not None and index is not None
     digits = context.text(index)[1:]
     return f"{_lower(target, context)}.gen({int(digits)})"
-
-
-# ---------------------------------------------------------------------------
-# Ellipsis ranges
-# ---------------------------------------------------------------------------
 
 
 def _ellipsis_arguments(elements: list[Node], context: _Context) -> str:
@@ -600,8 +498,6 @@ def _pad_to_source_lines(rebuilt: str, node: Node, context: _Context) -> str:
 
 
 def _named_elements(node: Node) -> list[Node]:
-    # Comments are named extras; splicing them into a joined single-line
-    # rewrite would comment out everything after them.
     return [child for child in node.children if child.is_named and child.type != "comment"]
 
 
@@ -627,19 +523,11 @@ def _lower_tuple(node: Node, context: _Context) -> str | None:
 
 
 def _lower_set(node: Node, context: _Context) -> str | None:
-    # The grammar recognizes `{1..5}`, so the table has to lower it:
-    # spliced children would emit `{Integer(1)..Integer(5)}`, which is
-    # not Python.  Dialects that give braces their own meaning replace
-    # this rule wholesale.
     elements = _named_elements(node)
     if _has_ellipsis(elements):
         return _pad_to_source_lines(f"set(ellipsis_range({_ellipsis_arguments(elements, context)}))", node, context)
     return None
 
-
-# ---------------------------------------------------------------------------
-# The lowering table and the preparser
-# ---------------------------------------------------------------------------
 
 LoweringRule = Callable[[Node, "_Context"], "str | None"]
 
@@ -650,6 +538,7 @@ _LOWERINGS: dict[str, LoweringRule] = {
     "binary_operator": _lower_operator_node,
     "augmented_assignment": _lower_operator_node,
     "sage_implicit_product": _lower_implicit_product,
+    "call": _lower_adjacent_call,
     "sage_factorial": _lower_factorial,
     "sage_matrix_literal": _lower_matrix_literal,
     "sage_version_literal": _lower_version_literal,
@@ -725,8 +614,6 @@ def lower(
     )
 
 
-# Public surface for dialect extensions: a rule table maps node types to
-# functions (node, context) -> replacement text or None to decline.
 Context = _Context
 lower_node = _lower
 splice = _splice
@@ -737,8 +624,6 @@ ellipsis_arguments = _ellipsis_arguments
 expand_generator_ellipsis = _expand_generator_ellipsis
 lower_generator_assignment = _lower_generator_assignment
 
-# Names the core lowerings emit into generated Python; resolution-based
-# tools (pyflakes, jedi) must treat them as defined.
 RUNTIME_NAMES: tuple[str, ...] = (
     "Integer",
     "RealNumber",
