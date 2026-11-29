@@ -508,7 +508,7 @@ module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, t
       $.identifier,
     )),
     alias(
-      choice('type', 'match'),
+      choice('type', 'match', 'lazy'),
       $.identifier,
     ),
   ),
