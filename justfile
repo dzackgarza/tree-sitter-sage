@@ -52,9 +52,9 @@ ci-provision-sage:
 [doc("Refresh the live consumers.")]
 [private]
 refresh-local:
-    sage -pip install --quiet --force-reinstall --no-deps -e .
+    docker --context rootless exec --workdir /repos/tree-sitter-sage sage-research uv pip install --python /sage/.venv/bin/python --quiet --force-reinstall --no-deps --editable .
     uv pip install -p ~/gitclones/sage-lsp-server/.venv --quiet --force-reinstall --no-deps -e .
-    cp tree-sitter-sage.wasm ~/research/jupyterlab-sage-syntax/static/static/tree-sitter-sage.wasm
+    cp tree-sitter-sage.wasm ~/research/subrepos/jupyterlab-sage-syntax/static/static/tree-sitter-sage.wasm
 
 [doc("Run one Sage test file or an exact case in that file.")]
 test-file file case="":
