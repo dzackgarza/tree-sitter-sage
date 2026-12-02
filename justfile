@@ -7,10 +7,12 @@ ai_review_ci_local_delegation := "global-justfile"
 ai_review_ci_default_branch := "main"
 
 [doc("List available recipes.")]
+[private]
 default:
     @just --list
 
 [doc("Commit-tier QC: committed parser tables must match a fresh generate, then the grammar's corpus/highlight suites, then central Python QC.")]
+[private]
 test-commit:
     tree-sitter generate
     if ! git diff --quiet -- src/parser.c src/grammar.json src/node-types.json tree-sitter.json; then echo "ERROR: committed parser is stale; run tree-sitter generate (and build --wasm) and commit." >&2; exit 1; fi
@@ -18,20 +20,24 @@ test-commit:
     @just -f ~/ai-review-ci/justfiles/sage.just -d . test-commit
 
 [doc("Push-tier QC, then refresh every local installation consuming this grammar.")]
+[private]
 test-push:
     tree-sitter test
     @just -f ~/ai-review-ci/justfiles/sage.just -d . test-push
     @just refresh-local
 
 [doc("Run CI acceptance QC through the central implementation.")]
+[private]
 test-ci:
     @just -f ~/ai-review-ci/justfiles/sage.just -d . test-ci
 
 [doc("Run the scheduled whole-tree audit through the central implementation.")]
+[private]
 ambient:
     @just -f ~/ai-review-ci/justfiles/sage.just -d . ambient
 
 [doc("Install and verify the checkout's preparser inside the QC job's Sage image.")]
+[private]
 ci-provision-sage:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -44,7 +50,12 @@ ci-provision-sage:
     "$sage_python" -c 'from pathlib import Path; import sage.repl.preparse as upstream; import sageparse.preparser as installed; assert Path(installed.__file__).resolve().is_relative_to(Path.cwd()); assert upstream.preparse is installed.preparse; assert upstream.preparse_file is installed.preparse_file'
 
 [doc("Refresh the live consumers.")]
+[private]
 refresh-local:
     sage -pip install --quiet --force-reinstall --no-deps -e .
     uv pip install -p ~/gitclones/sage-lsp-server/.venv --quiet --force-reinstall --no-deps -e .
     cp tree-sitter-sage.wasm ~/research/jupyterlab-sage-syntax/static/static/tree-sitter-sage.wasm
+
+[doc("Run one Sage test file or an exact case in that file.")]
+test-file file case="":
+    @just -f ~/ai-review-ci/justfiles/sage.just -d . test-file {{quote(file)}} {{quote(case)}}
