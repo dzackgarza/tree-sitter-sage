@@ -1,0 +1,63 @@
+specification {
+ element repository
+ element library
+ element subsystem
+ tag owned
+ tag external
+ tag generated
+ tag build
+ tag test
+}
+model {
+ project = repository "tree-sitter-sage" { #owned
+  description "Sage grammar, native bindings, source lowering and Sage integration frontends."
+  metadata { sourceRevision "6789be5bcb66eb762cb2f498d45ba7746fb8f665" }
+  grammar = subsystem "Core grammar" { #owned description "Compose statement, pattern, expression and precedence rules." metadata { sourcePaths ["grammar.js", "grammar/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/grammar.js }
+  features = subsystem "Optional grammar features" { #owned description "Grammar-time implicit products, factorial, matrix and version notation." metadata { sourcePaths ["features/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/features/implicit_multiplication.js }
+  scanner = subsystem "External lexical scanner" { #owned description "Indentation, string/interpolation and juxtaposition scanning with serialized state." metadata { sourcePaths ["src/scanner.c", "src/tree_sitter/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/scanner.c }
+  tables = subsystem "Generated parser tables" { #generated description "Compiled language parser and node/grammar JSON artifacts." metadata { sourcePaths ["src/parser.c", "src/grammar.json", "src/node-types.json"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/parser.c }
+  bindings = library "Native language bindings" { #owned description "Expose the same grammar handle to C, Go, Node, Python, Rust and Swift." metadata { sourcePaths ["bindings/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/bindings/python/tree_sitter_sage/binding.c }
+  queries = subsystem "Editor queries" { #owned description "Highlight and symbol-tag patterns for grammar consumers." metadata { sourcePaths ["queries/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/queries/highlights.scm }
+  compiler = library "Sage-free source lowering" { #owned description "Parse and rewrite syntax into Python, preserving source spans and incremental trees." metadata { sourcePaths ["src/sageparse/__init__.py", "src/sageparse/py.typed"] entrypoints ["lower", "lower_python"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/__init__.py }
+  positions = subsystem "Bidirectional source positions" { #owned description "Map exact and rewritten UTF-8 spans; retain parse state in LoweredSource." metadata { sourcePaths ["src/sageparse/source_map.py"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/source_map.py }
+  preparser = subsystem "Sage session integration" { #owned description "Install Sage hooks, adapt ABI and handle frontend protocols and runtime registry." metadata { sourcePaths ["src/sageparse/preparser/__init__.py"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/__init__.py }
+  runtime = subsystem "Emitted runtime bindings" { #owned description "Sage objects and exact import statements required by lowered constructs." metadata { sourcePaths ["src/sageparse/runtime.py"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/runtime.py }
+  research = subsystem "Research notation extension" { #owned description "Sage-free set/generator lowering plus Sage binding registration module." metadata { sourcePaths ["src/sageparse/extensions/", "src/sageparse/preparser/research.py"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/extensions/research.py }
+  importer = subsystem "Sage module importer" { #owned description "Find .sage modules/packages and compile them through Python import machinery." metadata { sourcePaths ["src/sageparse/preparser/importer.py"] state "sys.meta_path registration and Python module bytecode cache" } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/importer.py }
+  ahead = subsystem "Ahead-of-time lowering" { #owned description "Write Python artifacts with imports for referenced runtime names." metadata { sourcePaths ["src/sageparse/build.py"] entrypoints ["lower_source", "lower_file", "lower_tree"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/build.py }
+  tests = subsystem "Grammar, compiler and integration tests" { #owned #test description "Corpora, binding tests, lowering/source-map/Sage integration checks and examples." metadata { sourcePaths ["test/", "tests/", "examples/", "bindings/*/*test*"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/tests/test_sage_modules.py }
+  tooling = subsystem "Generation, packaging and QC" { #owned #build description "Native build systems, grammar freshness checks, platform CI and consumer refresh recipes." metadata { sourcePaths ["setup.py", "pyproject.toml", "package.json", "tree-sitter.json", "Cargo.toml", "CMakeLists.txt", "Makefile", "Package.swift", "justfile", ".github/"] } link https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/justfile }
+ }
+ tree_sitter = library "Tree-sitter runtime and generator" { #external description "Generate parser tables and operate incremental parse trees." }
+ sage = library "SageMath runtime" { #external description "Own literal and mathematical objects plus REPL/file hook endpoints." }
+ python = library "Python compile and import machinery" { #external description "Compile Python text, import modules and own bytecode caching." }
+ project.grammar -> project.features "Merge enabled grammar additions" { metadata { evidence "grammar.js:enabledFeatures/composed" } }
+ project.tooling -> tree_sitter "Generate parser and run grammar corpus" { metadata { evidence "justfile:test-commit" } }
+ tree_sitter -> project.tables "Emit compiled grammar artifacts" { metadata { evidence "justfile:test-commit generated-file freshness check" } }
+ project.tables -> project.scanner "Invoke external token scanner" { metadata { evidence "src/parser.c:external_scanner" } }
+ project.bindings -> project.tables "Expose native language function" { metadata { evidence "bindings/python/tree_sitter_sage/binding.c; bindings/rust/lib.rs" } }
+ project.bindings -> project.queries "Load or embed editor queries" { metadata { evidence "bindings/node/index.js; bindings/rust/lib.rs" } }
+ project.compiler -> project.bindings "Load grammar language capsule" { metadata { evidence "sageparse/__init__.py:_LANGUAGE" } }
+ project.compiler -> tree_sitter "Parse or incrementally edit previous tree" { metadata { evidence "sageparse/__init__.py:lower/lower_python" } }
+ project.compiler -> project.positions "Return Python text with source map and retained tree" { metadata { evidence "sageparse/__init__.py:lower" } }
+ project.preparser -> project.compiler "Lower cells and files using installed strategies" { metadata { evidence "preparser/__init__.py:_preparse_cell" } }
+ project.preparser -> sage "Replace preparse and preparse_file hooks" { metadata { evidence "preparser/__init__.py:install" } }
+ project.preparser -> project.runtime "Seed emitted-name registry" { metadata { evidence "preparser/__init__.py:_CORE_NAMESPACE/_CORE_IMPORTS" } }
+ project.runtime -> sage "Import exact constructors and helper functions" { metadata { evidence "sageparse/runtime.py:NAMESPACE/IMPORTS" } }
+ project.research -> project.preparser "Register extension and Sage runtime names" { metadata { evidence "preparser/research.py:register_extension/set_products" } }
+ project.research -> project.compiler "Reuse lower-node and syntax helpers" { metadata { evidence "extensions/research.py:imports and EXTENSION" } }
+ project.importer -> project.compiler "Lower module source before compile" { metadata { evidence "preparser/importer.py:SageLoader.source_to_code" } }
+ project.importer -> project.preparser "Obtain runtime namespace" { metadata { evidence "preparser/importer.py:SageLoader.exec_module" } }
+ project.importer -> python "Install finder and use SourceFileLoader" { metadata { evidence "preparser/importer.py:SageFinder/install" } }
+ project.ahead -> project.compiler "Lower source to Python" { metadata { evidence "build.py:lower_source" } }
+ project.ahead -> project.preparser "Select runtime import prelude by AST names" { metadata { evidence "build.py:_prelude" } }
+ project.tests -> project.compiler "Check text, positions and incremental behavior" { metadata { evidence "tests/test_compiler.py; tests/test_span_conformance.py" } }
+ project.tests -> project.importer "Exercise Sage modules and build artifacts" { metadata { evidence "tests/test_sage_modules.py" } }
+ project.tooling -> project.bindings "Compile native wheels and language packages" { metadata { evidence "setup.py; CMakeLists.txt; bindings/rust/build.rs" } }
+}
+views {
+ view index { title "Parser package and runtime context" include * autoLayout TopBottom }
+ view grammar_path of project { title "Grammar generation and consumption" include project.grammar, project.features, project.scanner, project.tables, project.bindings, project.queries, tree_sitter, project.tooling autoLayout TopBottom }
+ view lowering of project { title "Compiler and source-map contract" include project.compiler, project.positions, project.bindings, project.research, tree_sitter autoLayout TopBottom }
+ view sage_integration of project { title "Session, import and distribution frontends" include project.preparser, project.runtime, project.research, project.importer, project.ahead, project.compiler, sage, python autoLayout TopBottom }
+}

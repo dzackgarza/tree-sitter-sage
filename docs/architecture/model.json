@@ -1,0 +1,2025 @@
+{
+  "_stage": "computed",
+  "projectId": "dzackgarza-tree-sitter-sage",
+  "project": {
+    "id": "dzackgarza-tree-sitter-sage",
+    "title": "Sage parser and lowering architecture",
+    "metadata": {
+      "description": "Current source-derived architecture. Responsibilities, evidence, entrypoints, state, and source coverage are documented in ../../ARCHITECTURE.md."
+    }
+  },
+  "specification": {
+    "tags": {
+      "build": {
+        "color": "tomato"
+      },
+      "external": {
+        "color": "grass"
+      },
+      "generated": {
+        "color": "blue"
+      },
+      "owned": {
+        "color": "ruby"
+      },
+      "test": {
+        "color": "orange"
+      }
+    },
+    "elements": {
+      "repository": {
+        "style": {}
+      },
+      "library": {
+        "style": {}
+      },
+      "subsystem": {
+        "style": {}
+      }
+    },
+    "relationships": {},
+    "deployments": {},
+    "metadataKeys": [
+      "entrypoints",
+      "evidence",
+      "sourcePaths",
+      "sourceRevision",
+      "state"
+    ],
+    "customColors": {}
+  },
+  "elements": {
+    "project": {
+      "metadata": {
+        "sourceRevision": "6789be5bcb66eb762cb2f498d45ba7746fb8f665"
+      },
+      "style": {},
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Sage grammar, native bindings, source lowering and Sage integration frontends."
+      },
+      "title": "tree-sitter-sage",
+      "kind": "repository",
+      "id": "project"
+    },
+    "tree_sitter": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Generate parser tables and operate incremental parse trees."
+      },
+      "title": "Tree-sitter runtime and generator",
+      "kind": "library",
+      "id": "tree_sitter"
+    },
+    "sage": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Own literal and mathematical objects plus REPL/file hook endpoints."
+      },
+      "title": "SageMath runtime",
+      "kind": "library",
+      "id": "sage"
+    },
+    "python": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Compile Python text, import modules and own bytecode caching."
+      },
+      "title": "Python compile and import machinery",
+      "kind": "library",
+      "id": "python"
+    },
+    "project.grammar": {
+      "metadata": {
+        "sourcePaths": [
+          "grammar.js",
+          "grammar/"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/grammar.js"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Compose statement, pattern, expression and precedence rules."
+      },
+      "title": "Core grammar",
+      "kind": "subsystem",
+      "id": "project.grammar"
+    },
+    "project.features": {
+      "metadata": {
+        "sourcePaths": "features/"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/features/implicit_multiplication.js"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Grammar-time implicit products, factorial, matrix and version notation."
+      },
+      "title": "Optional grammar features",
+      "kind": "subsystem",
+      "id": "project.features"
+    },
+    "project.scanner": {
+      "metadata": {
+        "sourcePaths": [
+          "src/scanner.c",
+          "src/tree_sitter/"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/scanner.c"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Indentation, string/interpolation and juxtaposition scanning with serialized state."
+      },
+      "title": "External lexical scanner",
+      "kind": "subsystem",
+      "id": "project.scanner"
+    },
+    "project.tables": {
+      "metadata": {
+        "sourcePaths": [
+          "src/parser.c",
+          "src/grammar.json",
+          "src/node-types.json"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/parser.c"
+        }
+      ],
+      "tags": [
+        "generated"
+      ],
+      "description": {
+        "txt": "Compiled language parser and node/grammar JSON artifacts."
+      },
+      "title": "Generated parser tables",
+      "kind": "subsystem",
+      "id": "project.tables"
+    },
+    "project.bindings": {
+      "metadata": {
+        "sourcePaths": "bindings/"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/bindings/python/tree_sitter_sage/binding.c"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Expose the same grammar handle to C, Go, Node, Python, Rust and Swift."
+      },
+      "title": "Native language bindings",
+      "kind": "library",
+      "id": "project.bindings"
+    },
+    "project.queries": {
+      "metadata": {
+        "sourcePaths": "queries/"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/queries/highlights.scm"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Highlight and symbol-tag patterns for grammar consumers."
+      },
+      "title": "Editor queries",
+      "kind": "subsystem",
+      "id": "project.queries"
+    },
+    "project.compiler": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sageparse/__init__.py",
+          "src/sageparse/py.typed"
+        ],
+        "entrypoints": [
+          "lower",
+          "lower_python"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/__init__.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Parse and rewrite syntax into Python, preserving source spans and incremental trees."
+      },
+      "title": "Sage-free source lowering",
+      "kind": "library",
+      "id": "project.compiler"
+    },
+    "project.positions": {
+      "metadata": {
+        "sourcePaths": "src/sageparse/source_map.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/source_map.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Map exact and rewritten UTF-8 spans; retain parse state in LoweredSource."
+      },
+      "title": "Bidirectional source positions",
+      "kind": "subsystem",
+      "id": "project.positions"
+    },
+    "project.preparser": {
+      "metadata": {
+        "sourcePaths": "src/sageparse/preparser/__init__.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/__init__.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Install Sage hooks, adapt ABI and handle frontend protocols and runtime registry."
+      },
+      "title": "Sage session integration",
+      "kind": "subsystem",
+      "id": "project.preparser"
+    },
+    "project.runtime": {
+      "metadata": {
+        "sourcePaths": "src/sageparse/runtime.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/runtime.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Sage objects and exact import statements required by lowered constructs."
+      },
+      "title": "Emitted runtime bindings",
+      "kind": "subsystem",
+      "id": "project.runtime"
+    },
+    "project.research": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sageparse/extensions/",
+          "src/sageparse/preparser/research.py"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/extensions/research.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Sage-free set/generator lowering plus Sage binding registration module."
+      },
+      "title": "Research notation extension",
+      "kind": "subsystem",
+      "id": "project.research"
+    },
+    "project.importer": {
+      "metadata": {
+        "sourcePaths": "src/sageparse/preparser/importer.py",
+        "state": "sys.meta_path registration and Python module bytecode cache"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/importer.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Find .sage modules/packages and compile them through Python import machinery."
+      },
+      "title": "Sage module importer",
+      "kind": "subsystem",
+      "id": "project.importer"
+    },
+    "project.ahead": {
+      "metadata": {
+        "sourcePaths": "src/sageparse/build.py",
+        "entrypoints": [
+          "lower_source",
+          "lower_file",
+          "lower_tree"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/build.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Write Python artifacts with imports for referenced runtime names."
+      },
+      "title": "Ahead-of-time lowering",
+      "kind": "subsystem",
+      "id": "project.ahead"
+    },
+    "project.tests": {
+      "metadata": {
+        "sourcePaths": [
+          "test/",
+          "tests/",
+          "examples/",
+          "bindings/*/*test*"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/tests/test_sage_modules.py"
+        }
+      ],
+      "tags": [
+        "owned",
+        "test"
+      ],
+      "description": {
+        "txt": "Corpora, binding tests, lowering/source-map/Sage integration checks and examples."
+      },
+      "title": "Grammar, compiler and integration tests",
+      "kind": "subsystem",
+      "id": "project.tests"
+    },
+    "project.tooling": {
+      "metadata": {
+        "sourcePaths": [
+          "setup.py",
+          "pyproject.toml",
+          "package.json",
+          "tree-sitter.json",
+          "Cargo.toml",
+          "CMakeLists.txt",
+          "Makefile",
+          "Package.swift",
+          "justfile",
+          ".github/"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/justfile"
+        }
+      ],
+      "tags": [
+        "owned",
+        "build"
+      ],
+      "description": {
+        "txt": "Native build systems, grammar freshness checks, platform CI and consumer refresh recipes."
+      },
+      "title": "Generation, packaging and QC",
+      "kind": "subsystem",
+      "id": "project.tooling"
+    }
+  },
+  "relations": {
+    "ztsel5": {
+      "metadata": {
+        "evidence": "grammar.js:enabledFeatures/composed"
+      },
+      "source": {
+        "model": "project.grammar"
+      },
+      "target": {
+        "model": "project.features"
+      },
+      "id": "ztsel5",
+      "title": "Merge enabled grammar additions"
+    },
+    "zp8sen": {
+      "metadata": {
+        "evidence": "justfile:test-commit"
+      },
+      "source": {
+        "model": "project.tooling"
+      },
+      "target": {
+        "model": "tree_sitter"
+      },
+      "id": "zp8sen",
+      "title": "Generate parser and run grammar corpus"
+    },
+    "9jhtkp": {
+      "metadata": {
+        "evidence": "justfile:test-commit generated-file freshness check"
+      },
+      "source": {
+        "model": "tree_sitter"
+      },
+      "target": {
+        "model": "project.tables"
+      },
+      "id": "9jhtkp",
+      "title": "Emit compiled grammar artifacts"
+    },
+    "b2x3ox": {
+      "metadata": {
+        "evidence": "src/parser.c:external_scanner"
+      },
+      "source": {
+        "model": "project.tables"
+      },
+      "target": {
+        "model": "project.scanner"
+      },
+      "id": "b2x3ox",
+      "title": "Invoke external token scanner"
+    },
+    "1eac18q": {
+      "metadata": {
+        "evidence": "bindings/python/tree_sitter_sage/binding.c; bindings/rust/lib.rs"
+      },
+      "source": {
+        "model": "project.bindings"
+      },
+      "target": {
+        "model": "project.tables"
+      },
+      "id": "1eac18q",
+      "title": "Expose native language function"
+    },
+    "ypuwsq": {
+      "metadata": {
+        "evidence": "bindings/node/index.js; bindings/rust/lib.rs"
+      },
+      "source": {
+        "model": "project.bindings"
+      },
+      "target": {
+        "model": "project.queries"
+      },
+      "id": "ypuwsq",
+      "title": "Load or embed editor queries"
+    },
+    "1ukuqpp": {
+      "metadata": {
+        "evidence": "sageparse/__init__.py:_LANGUAGE"
+      },
+      "source": {
+        "model": "project.compiler"
+      },
+      "target": {
+        "model": "project.bindings"
+      },
+      "id": "1ukuqpp",
+      "title": "Load grammar language capsule"
+    },
+    "e3qr6p": {
+      "metadata": {
+        "evidence": "sageparse/__init__.py:lower/lower_python"
+      },
+      "source": {
+        "model": "project.compiler"
+      },
+      "target": {
+        "model": "tree_sitter"
+      },
+      "id": "e3qr6p",
+      "title": "Parse or incrementally edit previous tree"
+    },
+    "1am4007": {
+      "metadata": {
+        "evidence": "sageparse/__init__.py:lower"
+      },
+      "source": {
+        "model": "project.compiler"
+      },
+      "target": {
+        "model": "project.positions"
+      },
+      "id": "1am4007",
+      "title": "Return Python text with source map and retained tree"
+    },
+    "1fn2uz0": {
+      "metadata": {
+        "evidence": "preparser/__init__.py:_preparse_cell"
+      },
+      "source": {
+        "model": "project.preparser"
+      },
+      "target": {
+        "model": "project.compiler"
+      },
+      "id": "1fn2uz0",
+      "title": "Lower cells and files using installed strategies"
+    },
+    "p3gpwj": {
+      "metadata": {
+        "evidence": "preparser/__init__.py:install"
+      },
+      "source": {
+        "model": "project.preparser"
+      },
+      "target": {
+        "model": "sage"
+      },
+      "id": "p3gpwj",
+      "title": "Replace preparse and preparse_file hooks"
+    },
+    "1t32tn9": {
+      "metadata": {
+        "evidence": "preparser/__init__.py:_CORE_NAMESPACE/_CORE_IMPORTS"
+      },
+      "source": {
+        "model": "project.preparser"
+      },
+      "target": {
+        "model": "project.runtime"
+      },
+      "id": "1t32tn9",
+      "title": "Seed emitted-name registry"
+    },
+    "mk5zj1": {
+      "metadata": {
+        "evidence": "sageparse/runtime.py:NAMESPACE/IMPORTS"
+      },
+      "source": {
+        "model": "project.runtime"
+      },
+      "target": {
+        "model": "sage"
+      },
+      "id": "mk5zj1",
+      "title": "Import exact constructors and helper functions"
+    },
+    "1aunbma": {
+      "metadata": {
+        "evidence": "preparser/research.py:register_extension/set_products"
+      },
+      "source": {
+        "model": "project.research"
+      },
+      "target": {
+        "model": "project.preparser"
+      },
+      "id": "1aunbma",
+      "title": "Register extension and Sage runtime names"
+    },
+    "lytpjy": {
+      "metadata": {
+        "evidence": "extensions/research.py:imports and EXTENSION"
+      },
+      "source": {
+        "model": "project.research"
+      },
+      "target": {
+        "model": "project.compiler"
+      },
+      "id": "lytpjy",
+      "title": "Reuse lower-node and syntax helpers"
+    },
+    "18m6uks": {
+      "metadata": {
+        "evidence": "preparser/importer.py:SageLoader.source_to_code"
+      },
+      "source": {
+        "model": "project.importer"
+      },
+      "target": {
+        "model": "project.compiler"
+      },
+      "id": "18m6uks",
+      "title": "Lower module source before compile"
+    },
+    "rkee2t": {
+      "metadata": {
+        "evidence": "preparser/importer.py:SageLoader.exec_module"
+      },
+      "source": {
+        "model": "project.importer"
+      },
+      "target": {
+        "model": "project.preparser"
+      },
+      "id": "rkee2t",
+      "title": "Obtain runtime namespace"
+    },
+    "fr65zf": {
+      "metadata": {
+        "evidence": "preparser/importer.py:SageFinder/install"
+      },
+      "source": {
+        "model": "project.importer"
+      },
+      "target": {
+        "model": "python"
+      },
+      "id": "fr65zf",
+      "title": "Install finder and use SourceFileLoader"
+    },
+    "1anzxc7": {
+      "metadata": {
+        "evidence": "build.py:lower_source"
+      },
+      "source": {
+        "model": "project.ahead"
+      },
+      "target": {
+        "model": "project.compiler"
+      },
+      "id": "1anzxc7",
+      "title": "Lower source to Python"
+    },
+    "9dfe2t": {
+      "metadata": {
+        "evidence": "build.py:_prelude"
+      },
+      "source": {
+        "model": "project.ahead"
+      },
+      "target": {
+        "model": "project.preparser"
+      },
+      "id": "9dfe2t",
+      "title": "Select runtime import prelude by AST names"
+    },
+    "1i8vutp": {
+      "metadata": {
+        "evidence": "tests/test_compiler.py; tests/test_span_conformance.py"
+      },
+      "source": {
+        "model": "project.tests"
+      },
+      "target": {
+        "model": "project.compiler"
+      },
+      "id": "1i8vutp",
+      "title": "Check text, positions and incremental behavior"
+    },
+    "1o6db8l": {
+      "metadata": {
+        "evidence": "tests/test_sage_modules.py"
+      },
+      "source": {
+        "model": "project.tests"
+      },
+      "target": {
+        "model": "project.importer"
+      },
+      "id": "1o6db8l",
+      "title": "Exercise Sage modules and build artifacts"
+    },
+    "1h958mb": {
+      "metadata": {
+        "evidence": "setup.py; CMakeLists.txt; bindings/rust/build.rs"
+      },
+      "source": {
+        "model": "project.tooling"
+      },
+      "target": {
+        "model": "project.bindings"
+      },
+      "id": "1h958mb",
+      "title": "Compile native wheels and language packages"
+    }
+  },
+  "globals": {
+    "predicates": {},
+    "dynamicPredicates": {},
+    "styles": {}
+  },
+  "views": {
+    "index": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Parser package and runtime context",
+      "id": "index",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1ppwbjf",
+          "parent": null,
+          "source": "project",
+          "target": "tree_sitter",
+          "label": "[...]",
+          "relations": [
+            "zp8sen",
+            "e3qr6p"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "6bbwkv",
+          "parent": null,
+          "source": "project",
+          "target": "sage",
+          "label": "[...]",
+          "relations": [
+            "p3gpwj",
+            "mk5zj1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1p63jm3",
+          "parent": null,
+          "source": "project",
+          "target": "python",
+          "label": "Install finder and use SourceFileLoader",
+          "relations": [
+            "fr65zf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "10nxt2j",
+          "parent": null,
+          "source": "tree_sitter",
+          "target": "project",
+          "label": "Emit compiled grammar artifacts",
+          "relations": [
+            "9jhtkp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "10nxt2j"
+          ],
+          "outEdges": [
+            "1ppwbjf",
+            "6bbwkv",
+            "1p63jm3"
+          ],
+          "title": "tree-sitter-sage",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage grammar, native bindings, source lowering and Sage integration frontends."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourceRevision": "6789be5bcb66eb762cb2f498d45ba7746fb8f665"
+          },
+          "kind": "repository",
+          "navigateTo": "grammar_path"
+        },
+        {
+          "id": "tree_sitter",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ppwbjf"
+          ],
+          "outEdges": [
+            "10nxt2j"
+          ],
+          "title": "Tree-sitter runtime and generator",
+          "modelRef": "tree_sitter",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Generate parser tables and operate incremental parse trees."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6bbwkv"
+          ],
+          "outEdges": [],
+          "title": "SageMath runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Own literal and mathematical objects plus REPL/file hook endpoints."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "python",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1p63jm3"
+          ],
+          "outEdges": [],
+          "title": "Python compile and import machinery",
+          "modelRef": "python",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Compile Python text, import modules and own bytecode caching."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "kfxcNt1F0kDFIEuBag8WIkMPGiZFDsJ5IbcfMCydeNA"
+    },
+    "grammar_path": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Grammar generation and consumption",
+      "id": "grammar_path",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "of39ka",
+          "parent": null,
+          "source": "project.grammar",
+          "target": "project.features",
+          "label": "Merge enabled grammar additions",
+          "relations": [
+            "ztsel5"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "8zq82p",
+          "parent": null,
+          "source": "project.tables",
+          "target": "project.scanner",
+          "label": "Invoke external token scanner",
+          "relations": [
+            "b2x3ox"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "qneuz9",
+          "parent": null,
+          "source": "project.bindings",
+          "target": "project.tables",
+          "label": "Expose native language function",
+          "relations": [
+            "1eac18q"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1nw9g4",
+          "parent": null,
+          "source": "project.bindings",
+          "target": "project.queries",
+          "label": "Load or embed editor queries",
+          "relations": [
+            "ypuwsq"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "17oaefc",
+          "parent": null,
+          "source": "tree_sitter",
+          "target": "project.tables",
+          "label": "Emit compiled grammar artifacts",
+          "relations": [
+            "9jhtkp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "w0hj28",
+          "parent": null,
+          "source": "project.tooling",
+          "target": "project.bindings",
+          "label": "Compile native wheels and language packages",
+          "relations": [
+            "1h958mb"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "16qe7a5",
+          "parent": null,
+          "source": "project.tooling",
+          "target": "tree_sitter",
+          "label": "Generate parser and run grammar corpus",
+          "relations": [
+            "zp8sen"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.grammar",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "of39ka"
+          ],
+          "title": "Core grammar",
+          "modelRef": "project.grammar",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Compose statement, pattern, expression and precedence rules."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "grammar.js",
+              "grammar/"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/grammar.js"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.tooling",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "w0hj28",
+            "16qe7a5"
+          ],
+          "title": "Generation, packaging and QC",
+          "modelRef": "project.tooling",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Native build systems, grammar freshness checks, platform CI and consumer refresh recipes."
+          },
+          "tags": [
+            "owned",
+            "build"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "setup.py",
+              "pyproject.toml",
+              "package.json",
+              "tree-sitter.json",
+              "Cargo.toml",
+              "CMakeLists.txt",
+              "Makefile",
+              "Package.swift",
+              "justfile",
+              ".github/"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/justfile"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.features",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "of39ka"
+          ],
+          "outEdges": [],
+          "title": "Optional grammar features",
+          "modelRef": "project.features",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Grammar-time implicit products, factorial, matrix and version notation."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "features/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/features/implicit_multiplication.js"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.bindings",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "w0hj28"
+          ],
+          "outEdges": [
+            "qneuz9",
+            "1nw9g4"
+          ],
+          "title": "Native language bindings",
+          "modelRef": "project.bindings",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Expose the same grammar handle to C, Go, Node, Python, Rust and Swift."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "bindings/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/bindings/python/tree_sitter_sage/binding.c"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "tree_sitter",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "16qe7a5"
+          ],
+          "outEdges": [
+            "17oaefc"
+          ],
+          "title": "Tree-sitter runtime and generator",
+          "modelRef": "tree_sitter",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Generate parser tables and operate incremental parse trees."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.queries",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1nw9g4"
+          ],
+          "outEdges": [],
+          "title": "Editor queries",
+          "modelRef": "project.queries",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Highlight and symbol-tag patterns for grammar consumers."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "queries/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/queries/highlights.scm"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.tables",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "qneuz9",
+            "17oaefc"
+          ],
+          "outEdges": [
+            "8zq82p"
+          ],
+          "title": "Generated parser tables",
+          "modelRef": "project.tables",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Compiled language parser and node/grammar JSON artifacts."
+          },
+          "tags": [
+            "generated"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/parser.c",
+              "src/grammar.json",
+              "src/node-types.json"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/parser.c"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.scanner",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "8zq82p"
+          ],
+          "outEdges": [],
+          "title": "External lexical scanner",
+          "modelRef": "project.scanner",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Indentation, string/interpolation and juxtaposition scanning with serialized state."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/scanner.c",
+              "src/tree_sitter/"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/scanner.c"
+            }
+          ],
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "EiZaAX3PE9tTM5VMX0v6FW_pK6qwoCXij4UYy41Tpb8"
+    },
+    "lowering": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Compiler and source-map contract",
+      "id": "lowering",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "qivelf",
+          "parent": null,
+          "source": "project.compiler",
+          "target": "project.positions",
+          "label": "Return Python text with source map and retained tree",
+          "relations": [
+            "1am4007"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "fpawij",
+          "parent": null,
+          "source": "project.compiler",
+          "target": "project.bindings",
+          "label": "Load grammar language capsule",
+          "relations": [
+            "1ukuqpp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "jpflv4",
+          "parent": null,
+          "source": "project.research",
+          "target": "project.compiler",
+          "label": "Reuse lower-node and syntax helpers",
+          "relations": [
+            "lytpjy"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1p5i9nq",
+          "parent": null,
+          "source": "project.compiler",
+          "target": "tree_sitter",
+          "label": "Parse or incrementally edit previous tree",
+          "relations": [
+            "e3qr6p"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.research",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "jpflv4"
+          ],
+          "title": "Research notation extension",
+          "modelRef": "project.research",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage-free set/generator lowering plus Sage binding registration module."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sageparse/extensions/",
+              "src/sageparse/preparser/research.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/extensions/research.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.compiler",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "jpflv4"
+          ],
+          "outEdges": [
+            "qivelf",
+            "fpawij",
+            "1p5i9nq"
+          ],
+          "title": "Sage-free source lowering",
+          "modelRef": "project.compiler",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parse and rewrite syntax into Python, preserving source spans and incremental trees."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sageparse/__init__.py",
+              "src/sageparse/py.typed"
+            ],
+            "entrypoints": [
+              "lower",
+              "lower_python"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/__init__.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.positions",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "qivelf"
+          ],
+          "outEdges": [],
+          "title": "Bidirectional source positions",
+          "modelRef": "project.positions",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Map exact and rewritten UTF-8 spans; retain parse state in LoweredSource."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sageparse/source_map.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/source_map.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.bindings",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "fpawij"
+          ],
+          "outEdges": [],
+          "title": "Native language bindings",
+          "modelRef": "project.bindings",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Expose the same grammar handle to C, Go, Node, Python, Rust and Swift."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "bindings/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/bindings/python/tree_sitter_sage/binding.c"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "tree_sitter",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1p5i9nq"
+          ],
+          "outEdges": [],
+          "title": "Tree-sitter runtime and generator",
+          "modelRef": "tree_sitter",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Generate parser tables and operate incremental parse trees."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "8O28U7x2L4kZlnnNqlMvxDUiqeBdLkSIn9WvCd1YASQ"
+    },
+    "sage_integration": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Session, import and distribution frontends",
+      "id": "sage_integration",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1qc8246",
+          "parent": null,
+          "source": "project.preparser",
+          "target": "project.runtime",
+          "label": "Seed emitted-name registry",
+          "relations": [
+            "1t32tn9"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1dz779v",
+          "parent": null,
+          "source": "project.research",
+          "target": "project.preparser",
+          "label": "Register extension and Sage runtime names",
+          "relations": [
+            "1aunbma"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1ylrg9s",
+          "parent": null,
+          "source": "project.importer",
+          "target": "project.preparser",
+          "label": "Obtain runtime namespace",
+          "relations": [
+            "rkee2t"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "sl1lxf",
+          "parent": null,
+          "source": "project.ahead",
+          "target": "project.preparser",
+          "label": "Select runtime import prelude by AST names",
+          "relations": [
+            "9dfe2t"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "rx0xqh",
+          "parent": null,
+          "source": "project.preparser",
+          "target": "project.compiler",
+          "label": "Lower cells and files using installed strategies",
+          "relations": [
+            "1fn2uz0"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "jpflv4",
+          "parent": null,
+          "source": "project.research",
+          "target": "project.compiler",
+          "label": "Reuse lower-node and syntax helpers",
+          "relations": [
+            "lytpjy"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1i4law3",
+          "parent": null,
+          "source": "project.importer",
+          "target": "project.compiler",
+          "label": "Lower module source before compile",
+          "relations": [
+            "18m6uks"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1pbvqn4",
+          "parent": null,
+          "source": "project.ahead",
+          "target": "project.compiler",
+          "label": "Lower source to Python",
+          "relations": [
+            "1anzxc7"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "shxy81",
+          "parent": null,
+          "source": "project.preparser",
+          "target": "sage",
+          "label": "Replace preparse and preparse_file hooks",
+          "relations": [
+            "p3gpwj"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "vwzvzx",
+          "parent": null,
+          "source": "project.runtime",
+          "target": "sage",
+          "label": "Import exact constructors and helper functions",
+          "relations": [
+            "mk5zj1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1h78q6n",
+          "parent": null,
+          "source": "project.importer",
+          "target": "python",
+          "label": "Install finder and use SourceFileLoader",
+          "relations": [
+            "fr65zf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.research",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1dz779v",
+            "jpflv4"
+          ],
+          "title": "Research notation extension",
+          "modelRef": "project.research",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage-free set/generator lowering plus Sage binding registration module."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sageparse/extensions/",
+              "src/sageparse/preparser/research.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/extensions/research.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.importer",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1ylrg9s",
+            "1i4law3",
+            "1h78q6n"
+          ],
+          "title": "Sage module importer",
+          "modelRef": "project.importer",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Find .sage modules/packages and compile them through Python import machinery."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sageparse/preparser/importer.py",
+            "state": "sys.meta_path registration and Python module bytecode cache"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/importer.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.ahead",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "sl1lxf",
+            "1pbvqn4"
+          ],
+          "title": "Ahead-of-time lowering",
+          "modelRef": "project.ahead",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Write Python artifacts with imports for referenced runtime names."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sageparse/build.py",
+            "entrypoints": [
+              "lower_source",
+              "lower_file",
+              "lower_tree"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/build.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "python",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1h78q6n"
+          ],
+          "outEdges": [],
+          "title": "Python compile and import machinery",
+          "modelRef": "python",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Compile Python text, import modules and own bytecode caching."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.preparser",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1dz779v",
+            "1ylrg9s",
+            "sl1lxf"
+          ],
+          "outEdges": [
+            "1qc8246",
+            "rx0xqh",
+            "shxy81"
+          ],
+          "title": "Sage session integration",
+          "modelRef": "project.preparser",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Install Sage hooks, adapt ABI and handle frontend protocols and runtime registry."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sageparse/preparser/__init__.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/preparser/__init__.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.runtime",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1qc8246"
+          ],
+          "outEdges": [
+            "vwzvzx"
+          ],
+          "title": "Emitted runtime bindings",
+          "modelRef": "project.runtime",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage objects and exact import statements required by lowered constructs."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sageparse/runtime.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/runtime.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.compiler",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "rx0xqh",
+            "jpflv4",
+            "1i4law3",
+            "1pbvqn4"
+          ],
+          "outEdges": [],
+          "title": "Sage-free source lowering",
+          "modelRef": "project.compiler",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parse and rewrite syntax into Python, preserving source spans and incremental trees."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sageparse/__init__.py",
+              "src/sageparse/py.typed"
+            ],
+            "entrypoints": [
+              "lower",
+              "lower_python"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/tree-sitter-sage/blob/6789be5bcb66eb762cb2f498d45ba7746fb8f665/src/sageparse/__init__.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "shxy81",
+            "vwzvzx"
+          ],
+          "outEdges": [],
+          "title": "SageMath runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Own literal and mathematical objects plus REPL/file hook endpoints."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "-o2likXczUSyQCzcl_WhoZ9-l65OWqUjFJypbeeB5bY"
+    }
+  },
+  "deployments": {
+    "elements": {},
+    "relations": {}
+  },
+  "imports": {},
+  "manualLayouts": {}
+}
