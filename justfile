@@ -36,11 +36,12 @@ test-ci:
 ambient:
     @just -f ~/ai-review-ci/justfiles/sage.just -d . ambient
 
-[doc("Install and verify the checkout's preparser inside the QC job's Sage image.")]
+[doc("Install and verify the checkout's preparser inside the QC job's Sage image. The checks-static part has no Sage.")]
 [private]
 ci-provision-sage:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ "${QC_PART:-all}" == checks-static ]]; then exit 0; fi
     : "${SAGE_BIN:?The shared Sage job image must provide SAGE_BIN}"
     sage_python="$("$SAGE_BIN" -c 'import sys; print(sys.executable)')"
     "$sage_python" -c 'import sage.all; from sage.features.singular import Singular; Singular().require()'
