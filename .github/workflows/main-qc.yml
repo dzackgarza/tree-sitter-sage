@@ -2,6 +2,8 @@ name: Main QC
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '41 19 * * 0'
   workflow_dispatch: {}
 jobs:
   qc-ci:
@@ -15,7 +17,10 @@ jobs:
       profile: 'sage'
       infra_ref: 'main'
       setup_recipe: ci-provision-sage
-      # checks-static runs outside the container; the image download is most of the time of the other two.
-      parts: '["checks-static", "checks-sage", "tests"]'
-      # The CI tag of the same Sage runtime is 3.6 GB smaller.
-      sage_image: 'ghcr.io/dzackgarza/sage:develop-ci'
+      # checks-static runs outside the container. Everything that needs Sage is one job,
+      # because the download of the image takes longer than all of its checks.
+      parts: '["checks-static", "with-sage"]'
+      # A push runs in one fixed image of the smaller CI tag, so that a new image cannot
+      # fail a push that did not change anything. The weekly run takes the current image:
+      # when it passes, its digest replaces the one below.
+      sage_image: ${{ github.event_name == 'schedule' && 'ghcr.io/dzackgarza/sage:develop-ci' || 'ghcr.io/dzackgarza/sage@sha256:c31f76c2b0200a7d7e5cf11880d17be8ca5023aa2c2734de077f226a863d553b' }}

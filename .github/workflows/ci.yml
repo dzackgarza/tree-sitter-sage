@@ -35,8 +35,15 @@ on:
       - justfile
       - .github/workflows/ci.yml
 
+  # The parser and the bindings on Windows and macOS: the generated parser is the same C
+  # on each system, so a push tests it on Linux and a weekly run tests the other two.
+  # After a change to src/scanner.c or bindings/, start this workflow by hand.
+  schedule:
+    - cron: '11 20 * * 0'
+  workflow_dispatch: {}
+
 concurrency:
-  group: ${{github.workflow}}-${{github.ref}}
+  group: ${{github.workflow}}-${{github.event_name}}-${{github.ref}}
   cancel-in-progress: true
 
 jobs:
@@ -46,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
