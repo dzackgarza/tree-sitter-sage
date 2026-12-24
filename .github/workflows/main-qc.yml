@@ -15,3 +15,5 @@ jobs:
       profile: 'sage'
       infra_ref: 'main'
       setup_recipe: ci-provision-sage
+      # The CI tag of the same Sage runtime is 3.6 GB smaller, and the image download is most of the run.
+      sage_image: 'ghcr.io/dzackgarza/sage:develop-ci'
