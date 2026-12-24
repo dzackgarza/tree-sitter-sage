@@ -5,6 +5,7 @@ const PREC = {
 
   parenthesized_expression: 1,
   parenthesized_list_splat: 1,
+  coalesce: 9,
   or: 10,
   and: 11,
   not: 12,

@@ -1551,3 +1551,50 @@ match x:
         (case_pattern
           (dict_pattern (integer) (case_pattern (dotted_name (identifier)))))
         (block (pass_statement))))))
+
+================================================================================
+Underscore as a class pattern keyword
+================================================================================
+
+match x:
+    case C(_=a):
+        pass
+    case C(p, _=a, b=_):
+        pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (match_statement
+    (identifier)
+    (block
+      (case_clause
+        (case_pattern
+          (class_pattern
+            (dotted_name
+              (identifier))
+            (case_pattern
+              (keyword_pattern
+                (identifier)
+                (dotted_name
+                  (identifier))))))
+        (block
+          (pass_statement)))
+      (case_clause
+        (case_pattern
+          (class_pattern
+            (dotted_name
+              (identifier))
+            (case_pattern
+              (dotted_name
+                (identifier)))
+            (case_pattern
+              (keyword_pattern
+                (identifier)
+                (dotted_name
+                  (identifier))))
+            (case_pattern
+              (keyword_pattern
+                (identifier)))))
+        (block
+          (pass_statement))))))

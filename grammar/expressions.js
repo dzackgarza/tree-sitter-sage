@@ -66,6 +66,11 @@ module.exports = ({alias, choice, field, optional, prec, repeat, repeat1, seq, t
       field('operator', 'or'),
       field('right', $.expression),
     )),
+    prec.left(PREC.coalesce, seq(
+      field('left', $.expression),
+      field('operator', '??'),
+      field('right', $.expression),
+    )),
   ),
 
   sage_generator_assignment: $ => seq(

@@ -63,7 +63,11 @@ module.exports = ({alias, choice, field, optional, prec, repeat1, seq, commaSep1
     field('value', $.case_pattern),
   ),
 
-  keyword_pattern: $ => seq($.identifier, '=', $._simple_pattern),
+  keyword_pattern: $ => seq(
+    choice($.identifier, alias('_', $.identifier)),
+    '=',
+    $._simple_pattern,
+  ),
 
   splat_pattern: $ => prec(1, seq(choice('*', '**'), choice($.identifier, '_'))),
 
