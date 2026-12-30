@@ -328,7 +328,8 @@ def _span(start: int, then: int | None, stop: int) -> range:
 
 def _indexed_generator_span(left: re.Match[str], right: re.Match[str], previous: str | None, before: str, after: str) -> tuple[list[str], bool]:
     stem, suffix = left.group(1), left.group(3)
-    assert stem == right.group(1) and suffix == right.group(3), f"'...' between different stems: {before} and {after}"
+    if stem != right.group(1) or suffix != right.group(3):
+        raise SyntaxError(f"'...' between different stems: {before} and {after}")
     prior = _INDEXED_NAME.fullmatch(previous) if previous else None
     first = int(left.group(2))
     last = int(right.group(2))
@@ -338,8 +339,13 @@ def _indexed_generator_span(left: re.Match[str], right: re.Match[str], previous:
 
 
 def _letter_generator_span(before: str, after: str, previous: str | None) -> tuple[list[str], bool]:
-    assert len(before) == 1 and len(after) == 1, f"'...' needs indexed or single-letter endpoints: {before}, {after}"
-    if previous is not None and len(previous) == 1:
+    if len(before) != 1 or len(after) != 1:
+        raise SyntaxError(f"'...' needs indexed or single-letter endpoints: {before}, {after}")
+    # The letter analogue of the indexed stem check.  Every single letter
+    # shares a "stem", so direction decides: a prior letter is part of the
+    # span only when the step it sets points toward the right endpoint.  A
+    # zero step (`a, a, ..., e`) stays related, so it raises as `x0, x0` does.
+    if previous is not None and len(previous) == 1 and (ord(before) - ord(previous)) * (ord(after) - ord(before)) >= 0:
         return [chr(c) for c in _span(ord(previous), ord(before), ord(after))], True
     return [chr(c) for c in _span(ord(before), None, ord(after))], False
 
@@ -350,13 +356,17 @@ def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
     The endpoints determine the range textually — indexed names share a
     stem (``e1..e8``, ``a1t..a8t``) and single letters step through the
     alphabet — so no downstream constructor ever sees an ellipsis.
-    Malformed spans fail here, at preparse, never as a wrong declaration.
+    Malformed spans are refused here, at preparse, with a
+    :class:`SyntaxError` — never as a wrong declaration.
 
     A name before the left endpoint sets the step, exactly as Haskell's
     ``[a,b..c]`` reads ``b - a``: ``x0, x2, ..., x10`` names six
-    generators, not eleven.  Only a name sharing the endpoints' stem
-    counts, so the ``e1`` of ``v1, v2, e1, ..., e4`` starts a fresh span
-    at step one rather than inheriting a step from ``v2``.
+    generators, not eleven.  Only a related name counts: for indexed
+    names one sharing the endpoints' stem, so the ``e1`` of
+    ``v1, v2, e1, ..., e4`` starts a fresh span at step one rather than
+    inheriting a step from ``v2``; for single letters one whose step
+    points toward the right endpoint, so the ``x`` of ``x, a, ..., e``
+    is a standalone generator ahead of the span ``a`` through ``e``.
 
     A span owns its endpoints, because it may not reach the right one:
     ``x0, x3, ..., x10`` stops at ``x9``.  Both names are taken back out
@@ -370,7 +380,8 @@ def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
             expanded.append(slot)
             index += 1
             continue
-        assert 0 < index < len(slots) - 1, "'...' needs a name on each side"
+        if not 0 < index < len(slots) - 1:
+            raise SyntaxError("'...' needs a name on each side")
         before, after = expanded.pop(), slots[index + 1]
         previous = expanded[-1] if expanded else None
         left = _INDEXED_NAME.fullmatch(before)
@@ -379,7 +390,12 @@ def _expand_generator_ellipsis(slots: list[str]) -> list[str]:
             names, steps_from = _indexed_generator_span(left, right, previous, before, after)
         else:
             names, steps_from = _letter_generator_span(before, after, previous)
-        assert names, f"'...' span names no generator: {before}, ..., {after}"
+        # An empty span is a legal list of numbers but not a legal
+        # declaration: `L.<a8, ..., a1>` would emit `(,) = L._first_ngens(0)`,
+        # which is a SyntaxError.  The span semantics stay Sage's; naming
+        # nothing is refused here, where the names become a declaration.
+        if not names:
+            raise SyntaxError(f"'...' span names no generator: {before}, ..., {after}")
         if steps_from:
             expanded.pop()
         expanded.extend(names)
