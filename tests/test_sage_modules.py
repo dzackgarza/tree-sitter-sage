@@ -421,7 +421,7 @@ def test_the_head_keeps_its_meaning_and_not_just_its_legality(tmp_path: Path) ->
 
     generated = lower_file(source, tmp_path / "governed.py").read_text()
     namespace: dict = {}
-    exec(compile(generated, "governed.py", "exec"), namespace)
+    exec(compile(generated, "<governed>", "exec"), namespace)
 
     assert namespace["__doc__"] == "The docstring."
     assert namespace["scale"].__annotations__ == {"n": "Undefined", "return": "Undefined"}
