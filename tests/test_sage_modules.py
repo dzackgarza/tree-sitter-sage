@@ -384,7 +384,7 @@ def test_a_module_head_keeps_its_place_above_the_prelude(head: str, tmp_path: Pa
 
     generated = lower_file(source, tmp_path / "head.py").read_text()
     namespace: dict = {}
-    exec(compile(generated, "head.py", "exec"), namespace)
+    exec(compile(generated, "<head>", "exec"), namespace)
 
     assert namespace["SIZE"] == 8
     assert type(namespace["SIZE"]).__name__ == INTEGER, "the prelude is still there and still binds Sage's Integer"
